@@ -31,6 +31,7 @@ export interface Monde {
   coupoles: { id: string; verre: THREE.MeshStandardMaterial; aretes: THREE.LineBasicMaterial }[];
   obstacles: Obstacle[];
   astreHolo: THREE.Group;
+  robots: { objet: THREE.Object3D; rayon: number; vitesse: number; phase: number }[]; // robots de nettoyage du hub
   fondCratere: THREE.Vector3; // position de la météorite (pour les braises)
 }
 
@@ -268,6 +269,40 @@ export function construireMonde(carte: Carte): Monde {
   [[-7, -12, PAL.cyan], [-2.5, -14, PAL.orange], [2.5, -14, PAL.magenta], [7, -12, PAL.vert]].forEach(([dx, dz, c]) =>
     poser(M.mat(hex(c as string)), cx + (dx as number), cz + (dz as number), 0.2));
 
+  // Petites expositions et distributeurs entre les couloirs, robots de nettoyage
+  const entre = [[48, 'satellite', PAL.cyan], [111, 'globe', PAL.vert], [180, 'atome', PAL.magenta], [-22, 'satellite', PAL.orange]] as const;
+  entre.forEach(([deg, type, c], i) => {
+    const a = (deg * Math.PI) / 180;
+    poser(M.miniExpo(type, hex(c)), cx + Math.cos(a) * 12.5, cz + Math.sin(a) * 12.5, 0.4);
+    const d = poser(M.distributeur(hex(i % 2 ? PAL.violet : PAL.orange)), cx + Math.cos(a + 0.22) * 14.5, cz + Math.sin(a + 0.22) * 14.5, 0.45);
+    d.rotation.y = -a - Math.PI / 2;
+  });
+  const robots: Monde['robots'] = [
+    { objet: poser(M.robotNettoyeur(), cx, cz), rayon: 7.6, vitesse: 0.35, phase: 0 },
+    { objet: poser(M.robotNettoyeur(), cx, cz), rayon: 11.2, vitesse: -0.22, phase: 2 },
+  ];
+
+  // Extérieur : champs solaires, antennes, rover, ancien atterrisseur près du drapeau
+  const dehorsLibre = (x: number, z: number, marge: number) => {
+    for (let dy = -marge; dy <= marge; dy++) for (let dx = -marge; dx <= marge; dx++) if (carte.nature[Math.floor(z) + dy]?.[Math.floor(x) + dx] !== Nature.Vide) return false;
+    return uCratere(Math.floor(x), Math.floor(z)) > 2.2;
+  };
+  const dehors = (obj: THREE.Object3D, x: number, z: number, rot = 0, marge = 2) => {
+    if (!dehorsLibre(x, z, marge)) return;
+    obj.rotation.y = rot;
+    poser(obj, x, z, 0, h[Math.floor(z)][Math.floor(x)]);
+  };
+  for (const [ox, oz] of [[93, 80], [63, 20], [112, 96]]) {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) dehors(M.panneauSolaire(), ox + i * 1.4, oz + j * 1.3, 0, 1);
+  }
+  dehors(M.parabole(), 30, 63, 0.6);
+  dehors(M.parabole(), 113, 30, -0.4);
+  dehors(M.parabole(), 6, 34, 1.2);
+  dehors(M.rover(), 58, 102, 0.8);
+  dehors(M.rover(), 120, 54, -1.4);
+  dehors(M.atterrisseur(), 15, 92, 0.3, 3);
+  for (const [x, z, l, r] of [[88, 78, 5, 0.3], [60, 24, 4, -0.2]] as const) dehors(M.conduite(l), x, z, r, 1);
+
   poser(M.drapeau(), DRAPEAU.x + 0.5, DRAPEAU.y + 0.5, 0, 0);
   const modelesRochers = Array.from({ length: 6 }, (_, i) => M.rocher(i + 10));
   for (let i = 0; i < 110; i++) {
@@ -317,5 +352,5 @@ export function construireMonde(carte: Carte): Monde {
   terre.position.copy(new THREE.Vector3(-0.35, -0.62, -1).normalize().multiplyScalar(300));
   ciel.add(terre);
 
-  return { racine, ciel, terre, portes, coupoles, obstacles, astreHolo: holo.astre, fondCratere: fond };
+  return { racine, ciel, terre, portes, coupoles, obstacles, astreHolo: holo.astre, robots, fondCratere: fond };
 }

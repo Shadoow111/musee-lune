@@ -160,6 +160,11 @@ export class Game implements Jeu {
     this.monde.astreHolo.rotation.y += dt * 0.6;
     this.monde.astreHolo.position.y = 3.2 + Math.sin(t * 1.5) * 0.12;
     this.monde.terre.rotation.y += dt * 0.02;
+    for (const r of this.monde.robots) {
+      const a = r.phase + t * r.vitesse;
+      r.objet.position.set(HUB.cx + Math.cos(a) * r.rayon, SOL, HUB.cy + Math.sin(a) * r.rayon);
+      r.objet.rotation.y = -a + (r.vitesse > 0 ? 0 : Math.PI);
+    }
 
     // Braises qui montent du fond du cratère
     if ((this.prochaineBraise -= dt) <= 0) {
@@ -211,13 +216,28 @@ export class Game implements Jeu {
     this.scene.add(this.fusee.objet);
   }
 
+  /** Le joueur saute sur la selle, puis la fusée décolle dans un nuage de poussière. */
   private async monter() {
     const f = this.fusee!;
+    this.cinematique = true;
+    const depart = { x: this.joueur.x, z: this.joueur.z };
+    await animer(0.35, (k) => {
+      this.joueur.placerEn(depart.x + (f.x - depart.x) * k, depart.z + (f.z - depart.z) * k, f.angle);
+      this.joueur.objet.position.y = SOL + Math.sin(k * Math.PI) * 0.6 + k * 0.3;
+    });
     f.pilotee = true;
     this.joueur.asseoir(true);
     f.objet.add(this.joueur.objet);
     this.joueur.objet.position.set(0, 0.22, -0.1);
     this.joueur.objet.rotation.set(0, 0, 0);
+    this.poussiere(f.x, f.z);
+    this.secousse = 0.3;
+    await animer(0.9, (k) => {
+      f.altitude = lisse(k);
+      f.flammeDecollage(1 - k * 0.5);
+      if (Math.random() < 0.5) this.etincelles(f.x, SOL + 0.1, f.z, [0x9a9aa2, 0x7d7d84, hex(PAL.orange)], 2, 0.3);
+    });
+    this.cinematique = false;
     this.majCommandes();
     if (!progression.a('mini-fusee-vue')) {
       progression.poser('mini-fusee-vue');
@@ -225,25 +245,46 @@ export class Game implements Jeu {
     }
   }
 
-  private descendre() {
+  /** La fusée se pose, puis le joueur saute à terre à côté. */
+  private async descendre() {
     const f = this.fusee!;
     if (this.surGouffre(f.x, f.z, RAYON_FUSEE)) return ui.afficherMessage('Descendre ici ? Au-dessus du cratère ? Non.');
-    // Cherche une place libre à côté de la fusée
     const cotes = [Math.PI / 2, -Math.PI / 2, Math.PI, 0].map((a) => ({ x: f.x + Math.sin(f.angle + a) * 0.9, z: f.z + Math.cos(f.angle + a) * 0.9 }));
     const place = cotes.find((p) => !this.bloque(p.x, p.z, RAYON_JOUEUR, true));
-    if (!place) return ui.afficherMessage('Pas la place de descendre ici.');
+    if (!place) return ui.afficherMessage('Pas la place de se poser ici.');
+    this.cinematique = true;
+    f.vx = f.vz = 0;
+    await animer(0.7, (k) => {
+      f.altitude = 1 - lisse(k);
+      f.flammeDecollage(0.6 * (1 - k));
+    });
+    this.poussiere(f.x, f.z);
+    this.secousse = 0.15;
     f.pilotee = false;
     f.objet.remove(this.joueur.objet);
     this.scene.add(this.joueur.objet);
     this.joueur.asseoir(false);
+    await animer(0.3, (k) => {
+      this.joueur.placerEn(f.x + (place.x - f.x) * k, f.z + (place.z - f.z) * k, f.angle);
+      this.joueur.objet.position.y = SOL + 0.3 * (1 - k) + Math.sin(k * Math.PI) * 0.4;
+    });
     this.joueur.placerEn(place.x, place.z, f.angle);
+    this.cinematique = false;
     this.attendreRelache = true;
     this.majCommandes();
   }
 
+  /** Nuage de poussière lunaire au sol. */
+  private poussiere(x: number, z: number) {
+    for (let i = 0; i < 4; i++) this.etincelles(x, SOL + 0.05, z, [0xb5b5bc, 0x9a9aa2, 0xd9d9de], 6, 0.4);
+  }
+
   private piloter(dt: number) {
     const f = this.fusee!;
-    if (clavier.pressee('KeyF')) return this.descendre();
+    if (clavier.pressee('KeyF')) {
+      this.descendre();
+      return;
+    }
     const poussee = f.piloter(dt, (x, z) => this.bloque(x, z, RAYON_FUSEE, false, true));
     this.joueur.x = f.x;
     this.joueur.z = f.z;

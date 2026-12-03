@@ -19,6 +19,11 @@ export function installer(jeu: Jeu) {
 
   decorer(jeu, '2046', M.obelisque(), 0, -7, 0.45);
 
+  decorer(jeu, '2046', M.banquette(hex(PAL.violet)), -3, 5.5, 0.6);
+  decorer(jeu, '2046', M.banquette(hex(PAL.magenta)), 3, 5.5, 0.6);
+  decorer(jeu, '2046', M.miniExpo('atome', hex(PAL.violet)), -6.5, 2, 0.4);
+  decorer(jeu, '2046', M.miniExpo('globe', hex(PAL.magenta)), 6.5, 2, 0.4);
+
   // Cubes lumineux en apesanteur
   const cubes = Array.from({ length: 10 }, (_, i) => {
     const a = (i / 10) * Math.PI * 2;

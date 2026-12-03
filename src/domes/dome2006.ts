@@ -25,6 +25,9 @@ export function installer(jeu: Jeu) {
   decorer(jeu, '2006', M.pouf(hex(PAL.magenta)), 4.8, 1.8, 0.4);
   decorer(jeu, '2006', M.pouf(hex(PAL.cyan)), 2.2, 4.3, 0.4);
 
+  decorer(jeu, '2006', M.colonneCD(), 5.5, -0.5, 0.3);
+  decorer(jeu, '2006', M.colonneCD(), -6, -0.5, 0.3);
+  decorer(jeu, '2006', M.distributeur(hex(PAL.orange)), 3.5, -5.3, 0.45, 0.4);
   decorer(jeu, '2006', M.tourIcones(), -3.5, -5.2, 0.5, 0.3); // verticalité, au fond du dôme
 
   const tel = M.telephone();
