@@ -609,3 +609,140 @@ export function anneauSuspendu(rayon: number) {
   }
   return m.groupe(false);
 }
+
+// ---------------------------------------------------------------- Extérieur de la base
+
+/** Panneau solaire incliné sur son pied. */
+export function panneauSolaire() {
+  const m = new Modele();
+  m.mat.box(4, 0, 2, 6, 6, 4, 0x9aa2ab);
+  for (let x = 0; x < 10; x++) for (let z = 0; z < 6; z++) m.mat.set(x, 6 + Math.floor(z / 2), z, x % 3 === 2 || z % 3 === 2 ? 0xa9b4c0 : 0x1f3f8a);
+  return m.groupe();
+}
+
+/** Antenne parabolique. */
+export function parabole() {
+  const m = new Modele();
+  m.mat.box(-1, 0, -1, 2, 14, 2, 0x9aa2ab).box(-3, 0, -3, 4, 1, 4, C.socle);
+  for (let x = -7; x <= 7; x++) for (let y = -7; y <= 7; y++) {
+    const d = Math.hypot(x, y);
+    if (d <= 7) m.mat.set(x, 18 + y, Math.round(d * d * 0.06), d > 6 ? 0x9aa2ab : 0xe6eaef);
+  }
+  m.mat.box(0, 18, 0, 1, 19, 6, 0x9aa2ab);
+  m.lumiere.set(0, 18, 6, 0xff3030);
+  return m.groupe();
+}
+
+/** Petit rover lunaire. */
+export function rover() {
+  const m = new Modele();
+  for (const [x, z] of [[-6, -6], [4, -6], [-6, 6], [4, 6]]) m.mat.box(x, 0, z, x + 3, 3, z + 2, 0x2a2d33);
+  m.mat.box(-6, 3, -6, 7, 5, 8, (x, y) => (y === 4 && x % 4 === 0 ? C.orange : 0xd9dde3));
+  m.mat.box(-3, 5, -3, 3, 7, 3, 0x9aa2ab);
+  m.mat.box(-1, 7, -1, 1, 13, 1, 0x9aa2ab);
+  m.mat.box(-3, 13, -2, 4, 14, 2, 0x1f3f8a);
+  m.lumiere.box(5, 4, -5, 7, 5, -3, C.jaune).box(5, 4, 5, 7, 5, 7, C.jaune);
+  return m.groupe();
+}
+
+/** Ancien atterrisseur lunaire, posé sur ses quatre pieds. */
+export function atterrisseur() {
+  const m = new Modele();
+  for (const [x, z] of [[-9, -9], [8, -9], [-9, 8], [8, 8]]) {
+    m.mat.box(x, 0, z, x + 2, 1, z + 2, 0x9aa2ab);
+    for (let i = 0; i < 7; i++) m.mat.set(Math.round(x * (1 - i / 9)), i + 1, Math.round(z * (1 - i / 9)), 0x9aa2ab);
+  }
+  m.mat.box(-6, 7, -6, 6, 13, 6, (x, y, z) => (y === 12 ? 0x8a6d3b : (x + z) % 3 === 0 ? 0xd4a84a : 0xe0b95a)); // feuille dorée
+  m.mat.box(-4, 13, -4, 4, 19, 4, 0xc9ccd2);
+  m.mat.box(-2, 15, 4, 2, 17, 5, 0x1b2733);
+  m.lumiere.set(0, 19, 0, C.cyan);
+  return m.groupe();
+}
+
+/** Conduite qui court sur le sol. */
+export function conduite(longueur: number) {
+  const m = new Modele();
+  m.mat.box(0, 1, 0, longueur * 10, 3, 2, 0xa9b4c0);
+  for (let x = 0; x < longueur * 10; x += 8) m.mat.box(x, 0, -1, x + 2, 1, 3, C.socle).box(x, 1, 0, x + 1, 3, 2, C.cyan);
+  return m.groupe();
+}
+
+// ---------------------------------------------------------------- Hub et dômes : petits objets
+
+/** Distributeur de boissons spatiales. */
+export function distributeur(couleur: number) {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 7, 16, 5, (_x, y) => (y === 15 ? teinte(couleur, 0.3) : couleur));
+  m.lumiere.box(1, 6, 5, 5, 14, 6, 0xdff4ff);
+  for (let y = 7; y < 14; y += 2) for (let x = 1; x < 5; x += 1) m.mat.set(x, y, 5, [C.orange, C.vert, C.magenta, C.jaune][(x + y) % 4]);
+  m.mat.box(5, 3, 5, 6, 6, 6, 0x2a2d33);
+  return m.groupe();
+}
+
+/** Mini-exposition du hub : petit socle et maquette (satellite, globe ou atome). */
+export function miniExpo(type: 'satellite' | 'globe' | 'atome', couleur: number) {
+  const m = new Modele();
+  m.mat.box(-3, 0, -3, 3, 6, 3, (_x, y) => (y === 5 ? teinte(couleur, 0.3) : y === 2 ? couleur : C.blanc));
+  if (type === 'satellite') {
+    m.mat.box(-1, 7, -1, 1, 10, 1, 0xd4a84a);
+    m.mat.box(-6, 8, 0, -1, 9, 1, 0x1f3f8a).box(1, 8, 0, 6, 9, 1, 0x1f3f8a);
+  } else if (type === 'globe') {
+    m.mat.boule(0, 10, 0, 3, (x, y, z) => ((x * 3 + y + z * 2) % 4 === 0 ? 0x3f9a4a : 0x2a6fd6));
+    m.mat.set(0, 6, 0, C.grisFonce);
+  } else {
+    m.lumiere.boule(0, 10, 0, 1.2, C.jaune);
+    for (let a = 0; a < 24; a++) {
+      const t = (a / 24) * Math.PI * 2;
+      m.lumiere.set(Math.round(Math.cos(t) * 4), 10 + Math.round(Math.sin(t) * 2), 0, couleur);
+      m.lumiere.set(0, 10 + Math.round(Math.sin(t) * 2), Math.round(Math.cos(t) * 4), couleur);
+    }
+  }
+  return m.groupe();
+}
+
+/** Robot de nettoyage (il circule dans le hub). */
+export function robotNettoyeur() {
+  const m = new Modele();
+  m.mat.box(-2, 0, -2, 3, 2, 3, (_x, y) => (y === 1 ? 0xf2f4f7 : C.socle));
+  m.mat.box(-1, 2, -1, 2, 3, 2, C.orange);
+  m.lumiere.set(0, 3, 0, C.vert).set(0, 1, 3, C.cyan);
+  return m.groupe();
+}
+
+/** 2026 : bureau avec écran et chaise. */
+export function bureau(couleur: number) {
+  const m = new Modele();
+  m.mat.box(0, 6, 0, 10, 7, 5, 0x3a3d48).box(0, 0, 0, 1, 6, 5, C.socle).box(9, 0, 0, 10, 6, 5, C.socle);
+  m.mat.box(3, 7, 1, 7, 8, 2, C.socle).box(2, 8, 1, 8, 12, 2, 0x2a2d33);
+  m.lumiere.box(3, 9, 2, 7, 11, 3, couleur);
+  m.mat.box(3, 3, 6, 7, 4, 9, 0x2a2d33).box(3, 4, 9, 7, 9, 10, 0x2a2d33).box(4, 0, 7, 6, 3, 8, C.socle);
+  return m.groupe();
+}
+
+/** 2036 : étagère de culture hydroponique. */
+export function hydroponie() {
+  const m = new Modele();
+  for (const y of [0, 6, 12]) {
+    m.mat.box(0, y, 0, 12, y + 1, 4, 0xdfe8e3);
+    for (let x = 1; x < 12; x += 2) m.mat.box(x, y + 1, 1, x + 1, y + 3 + (x % 3), 3, x % 4 === 1 ? C.vert : 0x1fbf73);
+    m.lumiere.box(0, y + 5, 1, 12, y + 6, 3, 0xd8b6ff);
+  }
+  m.mat.box(0, 0, 0, 1, 18, 1, 0x9aa2ab).box(11, 0, 0, 12, 18, 1, 0x9aa2ab).box(0, 0, 3, 1, 18, 4, 0x9aa2ab).box(11, 0, 3, 12, 18, 4, 0x9aa2ab);
+  return m.groupe();
+}
+
+/** 2046 : banquette flottante. */
+export function banquette(couleur: number) {
+  const m = new Modele();
+  m.mat.box(0, 3, 0, 12, 5, 4, (x) => (x % 4 === 0 ? teinte(couleur, 0.3) : couleur));
+  m.lumiere.box(1, 2, 1, 11, 3, 3, couleur);
+  return m.groupe();
+}
+
+/** 2006 : colonne de CD. */
+export function colonneCD() {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 4, 16, 4, 0x2a2d33);
+  for (let y = 1; y < 15; y++) m.mat.box(1, y, 3, 3, y + 1, 4, [C.orange, C.cyan, C.magenta, C.jaune, C.vert][y % 5]);
+  return m.groupe();
+}

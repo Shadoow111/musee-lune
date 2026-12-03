@@ -20,6 +20,7 @@ export class MiniFusee {
   vx = 0;
   vz = 0;
   pilotee = false;
+  altitude = 0; // 0 = posée au sol, 1 = en vol (animé au décollage et à l'atterrissage)
   private turbo = 0; // durée restante du turbo
   private recharge = 0;
   private inclinaison = 0;
@@ -96,11 +97,16 @@ export class MiniFusee {
     if (!this.pilotee) {
       this.vx = this.vz = 0;
       this.inclinaison *= 0.9;
-      this.flamme.scale.set(1, 1, 0.15);
+      if (this.altitude === 0) this.flamme.scale.set(1, 1, 0.01);
     }
-    this.objet.position.set(this.x, SOL + 0.35 + Math.sin(this.t * 3) * 0.05, this.z);
+    this.objet.position.set(this.x, SOL + 0.03 + this.altitude * (0.32 + Math.sin(this.t * 3) * 0.05), this.z);
     this.objet.rotation.set(0, this.angle, 0);
     this.objet.rotateZ(-this.inclinaison);
+  }
+
+  /** Taille de la flamme pendant le décollage et l'atterrissage. */
+  flammeDecollage(k: number) {
+    this.flamme.scale.set(1.3, 1.3, 0.2 + k * (1.6 + Math.random() * 0.4));
   }
 
   /** Point arrière (tuyère), pour les particules. */
