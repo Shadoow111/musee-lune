@@ -1,0 +1,14 @@
+{
+  "porte-2016": [
+    { "qui": "Système", "texte": "Porte verrouillée. Accès au dôme 2016 refusé. Commande à distance requise." }
+  ],
+  "porte-2036": [
+    { "qui": "Système", "texte": "Porte doublement blindée. Accès au dôme 2036 refusé. Empreinte digitale d’un membre du personnel requise." }
+  ],
+  "porte-2046": [
+    { "qui": "Système", "texte": "Porte à code. Accès au dôme 2046 refusé. Saisissez le mot de passe." }
+  ],
+  "gouffre-2026": [
+    { "qui": "Système", "texte": "Le sol du couloir s’est effondré. Le gouffre est bien trop large pour sauter." }
+  ]
+}

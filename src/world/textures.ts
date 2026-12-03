@@ -249,6 +249,52 @@ function decors(scene: Phaser.Scene) {
   });
 
   canvas(scene, 'ombre', 14, 6, (c) => ellipse(c, 7, 3, 7, 3, 'rgba(0,0,0,0.35)'));
+
+  // Vitrine d'exposition, une par couleur d'accent de dôme
+  for (const [zone, couleur] of Object.entries(ACCENT_ZONE)) {
+    canvas(scene, `vitrine-${zone}`, 28, 30, (c) => {
+      ellipse(c, 14, 27, 13, 3, 'rgba(0,0,0,0.35)');
+      px(c, 3, 16, '#d5dbe2', 22, 11); // socle
+      px(c, 3, 16, '#eef2f6', 22, 2);
+      px(c, 3, 25, PAL.socle, 22, 2);
+      px(c, 3, 19, couleur, 22, 3); // bandeau coloré
+      px(c, 3, 19, eclaircir(couleur, 0.4), 22, 1);
+      px(c, 5, 2, 'rgba(207,232,255,0.22)', 18, 14); // cloche de verre
+      px(c, 5, 2, 'rgba(228,242,255,0.6)', 18, 1);
+      px(c, 5, 2, 'rgba(228,242,255,0.45)', 1, 14);
+      px(c, 22, 2, 'rgba(90,124,156,0.6)', 1, 14);
+      px(c, 7, 4, 'rgba(255,255,255,0.5)', 1, 5);
+    });
+  }
+
+  // Téléphone tactile de 2006 (écran éteint ou allumé en bleu)
+  for (const allume of [false, true]) {
+    canvas(scene, allume ? 'telephone-allume' : 'telephone', 8, 13, (c) => {
+      px(c, 1, 0, '#2a2d33', 6, 13);
+      px(c, 0, 1, '#2a2d33', 8, 11);
+      px(c, 1, 1, '#c9ccd2', 6, 1); // tranche métallique
+      px(c, 1, 2, allume ? PAL.bleuAnthica : '#11151c', 6, 8);
+      if (allume) {
+        px(c, 2, 3, '#dff4ff', 2, 1);
+        px(c, 2, 5, '#dff4ff', 4, 1);
+        px(c, 2, 7, '#dff4ff', 3, 1);
+      }
+      px(c, 3, 11, '#5b6068', 2, 1); // bouton
+    });
+  }
+
+  // Bulle d'alerte « ! »
+  canvas(scene, 'bulle', 11, 13, (c) => {
+    px(c, 1, 0, '#ffffff', 9, 10);
+    px(c, 0, 1, '#ffffff', 11, 8);
+    px(c, 4, 10, '#ffffff', 3, 1);
+    px(c, 5, 11, '#ffffff', 1, 1);
+    px(c, 5, 2, PAL.magenta, 1, 4);
+    px(c, 5, 7, PAL.magenta, 1, 1);
+  });
+
+  // Petite particule carrée pour les effets (ouverture de porte, etc.)
+  canvas(scene, 'particule', 2, 2, (c) => px(c, 0, 0, '#ffffff', 2, 2));
 }
 
 // ---------------------------------------------------------------- Astronaute (joueur)

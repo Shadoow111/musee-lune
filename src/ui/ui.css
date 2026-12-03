@@ -1,0 +1,106 @@
+/* Interface en HTML par-dessus le canvas : texte net à toutes les tailles, lisible par les lecteurs d'écran. */
+
+#interface {
+  position: fixed;
+  pointer-events: none;
+  font-family: "Courier New", ui-monospace, monospace;
+  font-weight: 700;
+  color: #f2f4f7;
+  /* --u : 1/100e de la largeur du jeu, mis à jour en JS */
+  font-size: calc(var(--u, 8px) * 2.4);
+}
+
+.objectif {
+  position: absolute;
+  top: calc(var(--u) * 1.5);
+  left: calc(var(--u) * 1.5);
+  max-width: 55%;
+  padding: calc(var(--u) * 0.8) calc(var(--u) * 1.4);
+  background: #10131fd9;
+  border: 3px solid #ffe03a;
+  box-shadow: 3px 3px 0 #000;
+  font-size: 0.8em;
+}
+.objectif b { color: #ffe03a; }
+
+.commandes {
+  position: absolute;
+  top: calc(var(--u) * 1.5);
+  right: calc(var(--u) * 1.5);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.2);
+  background: #10131fb3;
+  border: 2px solid #59626c;
+  font-size: 0.65em;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.invite {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--u) * 3);
+  transform: translateX(-50%);
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 1.4);
+  background: #10131fe6;
+  border: 3px solid #2fe6ff;
+  box-shadow: 3px 3px 0 #000;
+  white-space: nowrap;
+  font-size: 0.85em;
+}
+.invite kbd {
+  display: inline-block;
+  padding: 0 0.4em;
+  margin-right: 0.4em;
+  background: #2fe6ff;
+  color: #07080f;
+  border-radius: 2px;
+}
+
+/* Boîte de dialogue */
+.dialogue {
+  position: absolute;
+  left: calc(var(--u) * 3);
+  right: calc(var(--u) * 3);
+  bottom: calc(var(--u) * 2.5);
+  min-height: calc(var(--u) * 13);
+  padding: calc(var(--u) * 2.2) calc(var(--u) * 2.4) calc(var(--u) * 1.6);
+  background: #121626f2;
+  border: 4px solid #cad3de;
+  box-shadow: 0 0 0 3px #07080f, 5px 5px 0 3px #000;
+  pointer-events: auto;
+  cursor: pointer;
+  line-height: 1.45;
+}
+.dialogue[hidden], .invite[hidden] { display: none; }
+.dialogue .nom {
+  position: absolute;
+  top: calc(var(--u) * -2.4);
+  left: calc(var(--u) * 2);
+  padding: calc(var(--u) * 0.3) calc(var(--u) * 1.2);
+  background: #59626c;
+  border: 3px solid #cad3de;
+  font-size: 0.85em;
+}
+.dialogue .suite {
+  position: absolute;
+  right: calc(var(--u) * 1.6);
+  bottom: calc(var(--u) * 0.8);
+  font-size: 0.8em;
+  animation: clignote 0.8s steps(2) infinite;
+}
+@keyframes clignote { 50% { opacity: 0; } }
+
+/* Anthica : bleu holographique, lignes de balayage */
+.dialogue.anthica {
+  border-color: #6fd3ff;
+  background:
+    repeating-linear-gradient(0deg, #6fd3ff10 0 2px, transparent 2px 4px),
+    #0d1b33f2;
+  color: #dff4ff;
+  text-shadow: 0 0 6px #6fd3ff99;
+}
+.dialogue.anthica .nom { background: #1b5f8c; border-color: #6fd3ff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogue .suite { animation: none; }
+}
