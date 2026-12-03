@@ -54,8 +54,8 @@ export class Game implements Jeu {
   private secousse = 0;
   private cinematique = false;
   private attendreRelache = false; // évite qu'une touche qui ferme un dialogue en rouvre un autre
-  private zoom = 1; // molette : 1 (près) à 2.6 (loin)
-  private zoomCible = 1;
+  private zoom = 2.6; // molette : 1 (près) à 2.6 (loin) ; on commence de loin
+  private zoomCible = 2.6;
   private majParImage: ((dt: number, t: number) => void)[] = [];
   private images = 0;
   private prochaineBraise = 0;
@@ -262,7 +262,7 @@ export class Game implements Jeu {
     // Zoom : la caméra recule ; brouillard et zone d'ombres s'élargissent d'autant
     const avant = this.zoom;
     this.zoom += (this.zoomCible - this.zoom) * (1 - Math.exp(-dt * 8));
-    if (Math.abs(avant - this.zoom) > 1e-4) {
+    if (Math.abs(avant - this.zoom) > 1e-4 || this.images < 2) {
       const fog = this.scene.fog as THREE.Fog;
       fog.near = 30 * this.zoom;
       fog.far = 60 * this.zoom;
@@ -359,7 +359,7 @@ export class Game implements Jeu {
   }
 
   majCommandes() {
-    if (this.enVol) return ui.majCommandes(['Z / S : accélérer, freiner', 'Q / D : tourner', 'Espace : turbo', 'F : descendre'], true);
+    if (this.enVol) return ui.majCommandes(['ZQSD : piloter', 'Espace : turbo', 'F : descendre'], true);
     const extra = ['Molette : zoom'];
     if (progression.a('fusee')) extra.push('F : mini-fusée');
     if (progression.a('teleporteur')) extra.push('Clic : se téléporter');

@@ -135,6 +135,13 @@ export function construireMonde(carte: Carte): Monde {
         const faces = (estMur(x + 1, y) ? 0 : 1) | (estMur(x - 1, y) ? 0 : 2) | 4 | (estMur(x, y + 1) ? 0 : 16) | (estMur(x, y - 1) ? 0 : 32);
         verre.pave(x, HAUTEUR[Nature.Mur], y, 1, HAUT_MUR - HAUTEUR[Nature.Mur], 1, 0xcfe8ff, faces & ~4);
         metal.pave(x, HAUT_MUR, y, 1, 0.08, 1, 0x8792a0, faces);
+        if ((x * 3 + y * 5) % 4 === 0) {
+          metal.pave(x + 0.41, HAUTEUR[Nature.Mur], y + 0.41, 0.18, HAUT_MUR - HAUTEUR[Nature.Mur], 0.18, 0x6c7684); // montant
+          metal.pave(x + 0.33, HAUT_MUR + 0.08, y + 0.33, 0.34, 0.1, 0.34, 0x9aa5b2); // chapeau
+        }
+        // liseré lumineux côté intérieur, à la couleur du dôme voisin
+        const voisin = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dx, dy]) => carte.zone[y + dy]?.[x + dx]).find((z) => z && ACCENT_ZONE[z]);
+        if (voisin) lumieres.pave(x, HAUTEUR[Nature.Mur], y, 1, 0.04, 1, teinte(hex(ACCENT_ZONE[voisin]), -0.35), 0b110111);
         continue;
       }
       if (carte.nature[y][x] !== Nature.Sol) continue;
@@ -230,6 +237,36 @@ export function construireMonde(carte: Carte): Monde {
     const l = Math.hypot(d.cx - cx, d.cy - cz), ux = (d.cx - cx) / l, uz = (d.cy - cz) / l;
     poser(M.panneau(d.id, hex(ACCENT_ZONE[d.id])), cx + ux * (HUB.r - 2.2) - uz * 2.2, cz + uz * (HUB.r - 2.2) + ux * 2.2, 0.2);
   }
+
+  // Arches métalliques au-dessus des couloirs, tous les 3 m (sauf au-dessus du cratère)
+  for (const d of DOMES.filter((dd) => dd.couloir)) {
+    const l = Math.hypot(d.cx - cx, d.cy - cz), ux = (d.cx - cx) / l, uz = (d.cy - cz) / l;
+    for (let s = HUB.r + 1.5; s < l - d.r - 0.5; s += 3) {
+      const px = cx + ux * s, pz = cz + uz * s;
+      if (uCratere(Math.floor(px), Math.floor(pz)) < 2) continue;
+      const arche = new Ecrivain();
+      arche.pave(-2.3, 0, -0.08, 4.6, 0.14, 0.16, 0x8792a0);
+      arche.pave(-2.3, -1.6, -0.08, 0.16, 1.6, 0.16, 0x6c7684);
+      arche.pave(2.14, -1.6, -0.08, 0.16, 1.6, 0.16, 0x6c7684);
+      const g = new THREE.Mesh(arche.geometrie(), MAT.mat);
+      g.castShadow = true;
+      g.position.set(px, HAUT_MUR + 0.15, pz);
+      g.rotation.y = Math.atan2(ux, uz) + Math.PI / 2;
+      racine.add(g);
+      const feu = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.1), MAT.lumiere.clone());
+      (feu.material as THREE.MeshBasicMaterial).vertexColors = false;
+      (feu.material as THREE.MeshBasicMaterial).color.set(ACCENT_ZONE[d.id]);
+      feu.position.set(px, HAUT_MUR + 0.12, pz);
+      feu.rotation.y = g.rotation.y;
+      racine.add(feu);
+    }
+  }
+  // Anneau de lumières suspendu au-dessus du socle d'arrivée, et mâts à bannières au fond du hub
+  const anneau = M.anneauSuspendu(40);
+  anneau.position.set(cx, 4.6, cz);
+  racine.add(anneau);
+  [[-7, -12, PAL.cyan], [-2.5, -14, PAL.orange], [2.5, -14, PAL.magenta], [7, -12, PAL.vert]].forEach(([dx, dz, c]) =>
+    poser(M.mat(hex(c as string)), cx + (dx as number), cz + (dz as number), 0.2));
 
   poser(M.drapeau(), DRAPEAU.x + 0.5, DRAPEAU.y + 0.5, 0, 0);
   const modelesRochers = Array.from({ length: 6 }, (_, i) => M.rocher(i + 10));

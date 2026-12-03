@@ -17,6 +17,7 @@ export function installer(jeu: Jeu) {
     texte: 'Examiner la vitrine', texteRevoir: 'Revoir la puce',
   });
   [[-4, -2], [4, -2], [-3, 4], [3, 4]].forEach(([dx, dz], i) => decorer(jeu, '2036', M.neurones(i + 3), dx, dz, 0.25));
+  decorer(jeu, '2036', M.adn(), 0, -6, 0.45);
   // Ambiance laboratoire-serre : paillasses et grandes plantes
   decorer(jeu, '2036', M.paillasse(), -5.5, 1, 0.8, Math.PI / 2);
   decorer(jeu, '2036', M.paillasse(), 5.5, 1, 0.8, -Math.PI / 2);

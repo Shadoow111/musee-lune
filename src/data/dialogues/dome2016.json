@@ -11,7 +11,7 @@
     { "qui": "Anthica", "texte": "Premier étage réutilisable. Il a atterri. Il recommencera. Il est comme ça." }
   ],
   "mini-fusee": [
-    { "qui": "Système", "texte": "Commandes de vol : Z pour accélérer, S pour freiner, Q et D pour tourner, Espace pour le turbo, F pour descendre." },
+    { "qui": "Système", "texte": "Commandes de vol : ZQSD pour diriger, Espace pour le turbo, F pour descendre." },
     { "qui": "Système", "texte": "La ceinture de sécurité est en option. L’option n’a jamais été livrée." }
   ]
 }
