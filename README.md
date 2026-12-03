@@ -1,7 +1,7 @@
 # Musée sur la Lune
 
-Jeu d'exploration et d'énigmes dans un musée lunaire (Nuit de l'Info 2026). Phaser 3, TypeScript et Vite. Licence MIT.
-Tous les graphismes sont dessinés par le code (`src/world/textures.ts`).
+Jeu d’exploration et d’énigmes en 3D voxel dans un musée lunaire (Nuit de l’Info 2026). Three.js, TypeScript et Vite. Licence MIT.
+Tous les modèles voxel sont construits cube par cube dans le code (`src/world/models.ts`, `src/world/WorldRenderer.ts`).
 
 ## Lancer
 
@@ -11,7 +11,7 @@ npm run dev      # http://localhost:5173
 npm run build    # site statique dans dist/
 ```
 
-Options de test dans l'URL : `?zone=2016` (démarrer dans un dôme), `?debug` (collisions), `?vue` (carte entière).
+Options de test dans l'URL : `?zone=2016` (démarrer dans un dôme), `?debug` (collisions), `?vue` (carte entière), `?reset` (nouvelle partie), `?fps` (images par seconde dans le titre).
 
 ## Contrôles
 
