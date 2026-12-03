@@ -36,6 +36,7 @@ export interface Jeu {
   ouvrirPorte(id: string, anime: boolean): Promise<void>;
   etincelles(x: number, y: number, z: number, couleurs: number[], nombre?: number, vy?: number): void;
   creerAnthica(x: number, z: number): Anthica;
+  garerMiniFusee(x: number, z: number, angle: number): void;
   majCommandes(): void;
   surGouffre(x: number, z: number): boolean;
   centreDe(cases: [number, number][]): { x: number; z: number };

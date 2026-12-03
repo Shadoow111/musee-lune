@@ -307,6 +307,36 @@ export function arche(couleur: number) {
   return m.groupe();
 }
 
+// ---------------------------------------------------------------- Mini-fusée à chevaucher (dôme 2016)
+
+/**
+ * Mini-fusée couchée, nez vers +z. La selle est sur le dessus.
+ * `flamme` est renvoyée à part : sa taille suit la poussée.
+ */
+export function miniFusee() {
+  const m = new Modele();
+  const R = 2.4;
+  const rond = (x: number, y: number) => Math.hypot(x + 0.5, y - 2.5 + 0.5) <= R;
+  m.mat.box(-3, 0, 0, 3, 6, 15, (x, y, z) => (!rond(x, y) ? -1 : z >= 6 && z <= 7 ? C.cyan : y <= 1 ? C.blancOmbre : C.blanc));
+  for (let z = 15; z < 20; z++) {
+    const r = R * (1 - (z - 14) / 6);
+    m.mat.box(-3, 0, z, 3, 6, z + 1, (x, y) => (Math.hypot(x + 0.5, y - 2.5 + 0.5) <= r ? (z >= 18 ? 0xffd166 : C.orange) : -1));
+  }
+  // ailerons, tuyère, selle et guidon
+  m.mat.box(-5, 1, 0, -3, 2, 4, C.cyan).box(3, 1, 0, 5, 2, 4, C.cyan).box(-1, 5, 0, 1, 8, 3, C.cyan);
+  m.mat.box(-2, 1, -2, 2, 5, 0, 0x3a3d44);
+  m.mat.box(-1, 5, 6, 2, 6, 11, 0x2a2d33);
+  m.mat.box(-3, 6, 12, 4, 7, 13, C.grisFonce);
+  m.lumiere.box(-1, 4, 13, 2, 5, 14, C.vert); // voyant de bord
+  const groupe = m.groupe();
+  const f = new Modele();
+  f.lumiere.box(-1, 0, -6, 2, 3, 0, (_x, _y, z) => (z < -4 ? C.jaune : C.orange)).box(0, 1, -8, 1, 2, -6, 0xffffff);
+  const flamme = f.groupe(false);
+  flamme.position.set(0, 0.15, -0.2);
+  groupe.add(flamme);
+  return { groupe, flamme };
+}
+
 // ---------------------------------------------------------------- Cratère de météorite
 
 /** La météorite au fond du cratère : croûte sombre fendue de lave. */
@@ -968,10 +998,11 @@ export interface ModeleChevre {
 }
 
 /** Chèvre voxel (biquette si `petite`), avec casque de verre et réservoir si `spatiale`. */
-export function chevre(petite: boolean, spatiale: boolean, graine: number): ModeleChevre {
+export function chevre(petite: boolean, spatiale: boolean, graine: number, astronaute = false): ModeleChevre {
   const r = rng(graine);
-  const robe = [0xf2efe6, 0xe8dcc4, 0x8a6a4a, 0x5a4636][Math.floor(r() * 4)];
-  const tache = teinte(robe, robe > 0xa00000 ? -0.3 : 0.35);
+  // En combinaison d'astronaute : blanc et gris clair, comme les vraies
+  const robe = astronaute ? 0xf2f4f7 : [0xf2efe6, 0xe8dcc4, 0x8a6a4a, 0x5a4636][Math.floor(r() * 4)];
+  const tache = astronaute ? 0xc9ced6 : teinte(robe, robe > 0xa00000 ? -0.3 : 0.35);
   const racine = new THREE.Group();
   const corps = new THREE.Group();
   racine.add(corps);
@@ -981,7 +1012,13 @@ export function chevre(petite: boolean, spatiale: boolean, graine: number): Mode
   const tronc = new Modele();
   tronc.mat.box(-3, 0, -5, 3, 5, 5, (x, y, z) => ((x + z) % 5 === 0 && y > 1 ? tache : robe));
   tronc.mat.box(-1, 4, -6, 1, 6, -5, robe); // queue
-  if (spatiale) tronc.mat.box(-2, 5, -3, 2, 8, 1, 0xd9dde3).box(-1, 8, -2, 1, 9, 0, C.cyan); // réservoir d'oxygène
+  if (spatiale && !astronaute) tronc.mat.box(-2, 5, -3, 2, 8, 1, 0xd9dde3).box(-1, 8, -2, 1, 9, 0, C.cyan); // réservoir d'oxygène
+  if (astronaute) {
+    tronc.mat.box(-3, 5, -4, 3, 9, 1, 0xd9dde3).box(-2, 6, -5, 2, 8, -4, 0x9aa3ae); // sac de survie
+    tronc.lumiere.set(-2, 8, 1, C.vert).set(1, 8, 1, 0xff3030);
+    tronc.mat.box(3, 2, 1, 4, 4, 4, (_x, y, z) => (y === 3 ? (z % 2 ? 0xd04040 : 0xf2f4f7) : 0x2a5aa8)); // écusson
+    tronc.mat.box(-4, 1, -4, -3, 4, 4, 0xc9ced6).box(3, 1, -4, 4, 2, 0, 0xc9ced6); // replis de la combinaison
+  }
   const t = tronc.groupe();
   t.position.y = 0.4;
   corps.add(t);
@@ -1001,9 +1038,53 @@ export function chevre(petite: boolean, spatiale: boolean, graine: number): Mode
   crane.mat.set(-2, 2, 4, 0x1d1a16).set(1, 2, 4, 0x1d1a16); // yeux
   crane.mat.box(-3, 2, 1, -2, 3, 3, robe).box(2, 2, 1, 3, 3, 3, robe); // oreilles
   if (!petite) crane.mat.box(-2, 4, 1, -1, 7, 2, 0xb9a88a).box(1, 4, 1, 2, 7, 2, 0xb9a88a).set(-2, 7, 0, 0xb9a88a).set(1, 7, 0, 0xb9a88a); // cornes
-  if (spatiale) crane.verre.box(-4, -3, -2, 4, 8, 8, 0xcfe8ff); // casque de verre
+  if (spatiale && !astronaute) crane.verre.box(-4, -3, -2, 4, 8, 8, 0xcfe8ff); // casque de verre
+  if (astronaute) {
+    // Casque de scaphandre blanc, visière dorée sur l'avant
+    crane.mat.box(-4, -3, -2, 4, 8, 7, (x, y, z) => (z === 6 && y >= -1 && y <= 5 && Math.abs(x + 0.5) < 3 ? -1 : Math.hypot(x + 0.5, y - 2.5, z - 2.5) > 5.6 ? -1 : 0xf2f4f7));
+    crane.lumiere.box(-3, -1, 6, 3, 6, 8, (x, y) => (x === -3 && y === 5 ? 0xfff2b0 : 0xd4a84a));
+  }
   const tete = crane.groupe();
   tete.position.set(0, 0.8, 0.45);
   corps.add(tete);
   return { racine, corps, pattes, tete };
+}
+
+// ---------------------------------------------------------------- Bataille de tanks (reconstitution burlesque)
+
+export interface ModeleTank {
+  groupe: THREE.Group;
+  tourelle: THREE.Group;
+  canon: THREE.Group;
+}
+
+/** Tank voxel. `camp` : 'us' (sable, étoile blanche) ou 'ru' (vert, étoile rouge). Canon vers +z. */
+export function tank(camp: 'us' | 'ru'): ModeleTank {
+  const coque = camp === 'us' ? 0xb8a26a : 0x4f6a3a;
+  const sombre = teinte(coque, -0.3);
+  const m = new Modele();
+  m.mat.box(-7, 0, -9, -4, 4, 10, (_x, y, z) => (y === 0 || z % 3 === 0 ? 0x2a2d33 : 0x3a3d44)); // chenilles
+  m.mat.box(4, 0, -9, 7, 4, 10, (_x, y, z) => (y === 0 || z % 3 === 0 ? 0x2a2d33 : 0x3a3d44));
+  m.mat.box(-5, 2, -10, 5, 7, 11, (_x, y) => (y === 6 ? teinte(coque, 0.15) : coque)); // caisse
+  m.mat.box(-5, 3, 11, 5, 5, 12, sombre);
+  const groupe = m.groupe();
+
+  const t = new Modele();
+  t.mat.box(-4, 0, -4, 5, 4, 5, (_x, y) => (y === 3 ? teinte(coque, 0.15) : coque));
+  // Étoile peinte sur le dessus
+  for (const [x, z] of [[0, -1], [-1, 0], [0, 0], [1, 0], [0, 1], [-1, 2], [1, 2]]) t.lumiere.set(x, 4, z, camp === 'us' ? 0xffffff : 0xd02020);
+  // Antenne et drapeau
+  t.mat.box(-4, 4, -4, -3, 12, -3, 0x2a2d33);
+  if (camp === 'us') t.mat.box(-3, 9, -4, 3, 12, -3, (x, y) => (x < 0 && y >= 11 ? 0x2a4aa0 : y % 2 ? 0xd02020 : 0xf2f4f7));
+  else t.mat.box(-3, 9, -4, 3, 12, -3, (_x, y) => (y === 11 ? 0xf2f4f7 : y === 10 ? 0x2a4aa0 : 0xd02020));
+  const tourelle = t.groupe();
+  tourelle.position.y = 0.7;
+  groupe.add(tourelle);
+
+  const c = new Modele();
+  c.mat.box(-1, -1, 0, 1, 1, 10, 0x2a2d33).box(-1, -1, 10, 1, 1, 11, 0x111111);
+  const canon = c.groupe();
+  canon.position.set(0, 0.2, 0.45);
+  tourelle.add(canon);
+  return { groupe, tourelle, canon };
 }

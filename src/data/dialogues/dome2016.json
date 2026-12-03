@@ -4,7 +4,14 @@
     { "qui": "Anthica", "texte": "Objet exposé : premier étage réutilisable, inspiré du Falcon 9 de SpaceX." },
     { "qui": "Anthica", "texte": "Fin 2015, il redescend et se pose debout. En 2016, il réussit sur une barge en pleine mer." },
     { "qui": "Anthica", "texte": "Avant, on jetait ce premier étage après chaque lancement. Les budgets aussi partaient en fumée." },
-    { "qui": "Anthica", "texte": "Cet exemplaire est encore en état de vol. Destinations enregistrées : dôme 2016, dôme 2026, et Cap Canaveral, sur Terre.", "action": "flag:fusee" },
-    { "qui": "Système", "texte": "La fusée est à toi. Approche-toi et appuie sur E pour monter à bord.", "action": "objectif:Le cratère coupe le couloir de l’est : prendre la fusée pour se poser dans le dôme 2026." }
+    { "qui": "Anthica", "texte": "Une mini-fusée de démonstration est garée à côté. Dernier contrôle technique : 2046. Résultat : probablement bon.", "action": "flag:fusee" },
+    { "qui": "Système", "texte": "Mini-fusée disponible. Approche-toi et appuie sur F pour monter dessus.", "action": "objectif:Franchir le cratère du couloir est en mini-fusée, puis visiter le dôme 2026." }
+  ],
+  "fusee-revoir": [
+    { "qui": "Anthica", "texte": "Premier étage réutilisable. Il a atterri. Il recommencera. Il est comme ça." }
+  ],
+  "mini-fusee": [
+    { "qui": "Système", "texte": "Commandes de vol : ZQSD pour diriger, Espace pour le turbo (avec backflip), F pour descendre." },
+    { "qui": "Système", "texte": "La ceinture de sécurité est en option. L’option n’a jamais été livrée." }
   ]
 }

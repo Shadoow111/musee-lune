@@ -14,8 +14,8 @@ export class Chevre {
   private saut = 0; // phase du bond en cours (0 = au sol)
   private t = Math.random() * 10;
 
-  constructor(public nom: string, private origine: { x: number; z: number }, private rayon: number, public petite: boolean, public spatiale: boolean, graine: number) {
-    this.modele = chevre(petite, spatiale, graine);
+  constructor(public nom: string, private origine: { x: number; z: number }, private rayon: number, public petite: boolean, public spatiale: boolean, graine: number, public astronaute = false) {
+    this.modele = chevre(petite, spatiale, graine, astronaute);
     this.x = origine.x + (Math.random() - 0.5) * rayon;
     this.z = origine.z + (Math.random() - 0.5) * rayon;
     this.nouvelleCible();
@@ -32,7 +32,7 @@ export class Chevre {
 
   update(dt: number, bloque: (x: number, z: number) => boolean) {
     this.t += dt;
-    const hauteurSaut = this.spatiale ? 1.6 : 0.35;
+    const hauteurSaut = this.astronaute ? 2.2 : this.spatiale ? 1.6 : 0.35;
     const vitesse = (this.petite ? 1.5 : 1.1) * (this.spatiale ? 1.3 : 1);
     let bouge = false;
     if (this.pause > 0) {
@@ -66,7 +66,7 @@ export class Chevre {
 
     const s = bouge ? Math.sin(this.t * 12) : 0;
     this.modele.pattes.forEach((p, i) => (p.rotation.x = (this.saut > 0 ? -0.6 : s * 0.5) * (i % 2 ? 1 : -1)));
-    this.objet.position.set(this.x, SOL + y, this.z);
+    this.objet.position.set(this.x, (this.astronaute ? 0 : SOL) + y, this.z); // dehors, le régolithe est à y = 0
     this.objet.rotation.set(this.saut > 0 && this.spatiale ? Math.sin(this.saut * Math.PI) * -0.4 : 0, this.angle, 0);
   }
 }

@@ -18,7 +18,6 @@ import dome2046 from '../data/dialogues/dome2046.json';
 import portes from '../data/dialogues/portes.json';
 import hub from '../data/dialogues/hub.json';
 import final from '../data/dialogues/final.json';
-import terre from '../data/dialogues/terre.json';
 
 export type Locuteur = 'Anthica' | 'Système' | (string & {}); // ou le nom d'un PNJ
 
@@ -30,7 +29,7 @@ export interface Replique {
   portrait?: string; // image du portrait (PNJ)
 }
 
-const DIALOGUES: Record<string, Replique[]> = { ...intro, ...dome2006, ...dome2016, ...dome2026, ...dome2036, ...dome2046, ...portes, ...hub, ...final, ...terre } as Record<string, Replique[]>;
+const DIALOGUES: Record<string, Replique[]> = { ...intro, ...dome2006, ...dome2016, ...dome2026, ...dome2036, ...dome2046, ...portes, ...hub, ...final } as Record<string, Replique[]>;
 
 export function dialogue(id: string): Replique[] {
   const d = DIALOGUES[id];

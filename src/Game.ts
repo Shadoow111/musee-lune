@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { construireCarte, Nature, domeParId, type Carte } from './world/MapBuilder';
 import { construireMonde, SOL, DEPART_HUB, type Monde } from './world/WorldRenderer';
-import { construireTerre, TERRE, type ZoneTerre } from './world/Terre';
+import { Bataille } from './world/Bataille';
 import { DOMES, HUB } from './world/mapData';
 import { PAL } from './world/palette';
 import * as M from './world/models';
@@ -14,12 +14,13 @@ import { animer, attendre, lisse, majAnimations } from './engine/anim';
 import { COURBURE, courberScene, sansCourbure } from './engine/courbure';
 import { Player, RAYON_JOUEUR } from './entities/Player';
 import { Anthica } from './entities/Anthica';
-import { Lanceur, type Plateforme } from './entities/Lanceur';
+import { MiniFusee, RAYON_FUSEE } from './entities/MiniFusee';
 import { Pnj, type DefPnj } from './entities/Pnj';
 import { Chevre } from './entities/Chevre';
 import textesChevres from './data/chevres.json';
 import { Teleporteur } from './systems/Teleport';
 import { ui } from './ui/Interface';
+import { rickroll } from './ui/Rickroll';
 import { portraitPnj, portraitChevre } from './ui/portraits';
 import { dialogue, type Replique } from './systems/DialogueManager';
 import { progression } from './systems/Progress';
@@ -33,7 +34,6 @@ interface Drone { objet: THREE.Object3D; x: number; z: number; r: number; h: num
 
 const DECALAGE_CAMERA = new THREE.Vector3(0, 11.5, 8.5);
 const params = new URLSearchParams(location.search);
-const CLE_PAD = 'musee-lune-pad';
 
 /** Dialogue joué en examinant une porte verrouillée, selon ce que le joueur possède. */
 const DIALOGUE_PORTE: Record<string, () => { id: string; texte: string }> = {
@@ -66,11 +66,10 @@ export class Game implements Jeu {
 
   carte!: Carte;
   private monde!: Monde;
-  private terre!: ZoneTerre;
+  private bataille!: Bataille;
   joueur!: Player;
   anthica: Anthica | null = null;
-  private lanceur!: Lanceur;
-  private pads!: Record<string, Plateforme>;
+  private fusee: MiniFusee | null = null;
   private teleporteur!: Teleporteur;
   private pnjs: Pnj[] = [];
   private chevres: Chevre[] = [];
@@ -84,7 +83,6 @@ export class Game implements Jeu {
   private suivre = true;
   private secousse = 0;
   private cinematique = false;
-  private surTerre = false;
   private attendreRelache = false; // évite qu'une touche qui ferme un dialogue en rouvre un autre
   private zoom = 2.6; // molette : 1 (près) à 2.6 (loin) ; on commence de loin
   private zoomCible = 2.6;
@@ -132,8 +130,8 @@ export class Game implements Jeu {
     progres(15);
     await souffle();
     this.monde = construireMonde(this.carte);
-    this.terre = construireTerre();
-    this.scene.add(this.monde.racine, this.monde.ciel, this.terre.racine);
+    this.bataille = new Bataille((x, y, z, c, n, vy) => this.etincelles(x, y, z, c, n, vy));
+    this.scene.add(this.monde.racine, this.monde.ciel, this.bataille.groupe);
     progres(50);
     await souffle();
 
@@ -157,7 +155,6 @@ export class Game implements Jeu {
 
     this.creerObstaclesParlants();
     installerDomes(this);
-    this.creerFusee();
     this.creerPnj();
     this.creerChevres();
     this.creerDrones();
@@ -233,25 +230,25 @@ export class Game implements Jeu {
       d.objet.position.set(d.x + Math.cos(a) * d.r, d.h + Math.sin(t * 2 + d.phase) * 0.12, d.z + Math.sin(a) * d.r);
       d.objet.rotation.y = -a;
     }
-    this.terre.ocean.position.y = SOL - 0.35 + Math.sin(t * 0.8) * 0.04;
-    if (!this.surTerre) this.majCiel(dt);
+    this.majCiel(dt);
+    this.bataille.update(dt, t);
 
     if (!this.libre) {
       this.joueur.immobile();
       ui.montrerInvite(null);
+    } else if (this.enVol) {
+      this.piloter(dt);
     } else {
       this.joueur.update(dt, clavier.direction(), (x, z) => this.bloque(x, z, RAYON_JOUEUR));
       if (!this.chute && this.dansLeVide()) this.tomber();
-      if (this.attendreRelache && !clavier.enfoncee('KeyE')) this.attendreRelache = false;
-      const proche = this.interactifProche();
-      ui.montrerInvite(proche?.texte ?? null);
-      if (proche && !this.attendreRelache && clavier.pressee('KeyE')) proche.agir();
+      if (this.attendreRelache && !clavier.enfoncee('KeyE', 'KeyF')) this.attendreRelache = false;
+      this.interagir();
     }
     for (const p of this.pnjs) p.update(dt, this.joueur, (x, z) => this.bloque(x, z, 0.3, true));
-    for (const c of this.chevres) c.update(dt, (x, z) => this.bloque(x, z, 0.3, true));
-    this.lanceur.update(t);
+    for (const c of this.chevres) c.update(dt, (x, z) => (c.astronaute ? this.bloqueDehors(x, z) : this.bloque(x, z, 0.3, true)));
+    this.fusee?.update(dt);
     this.anthica?.update(dt, this.joueur);
-    this.teleporteur.update(dt, this.libre && !this.surTerre && progression.a('teleporteur'), this.joueur);
+    this.teleporteur.update(dt, this.libre && !this.enVol && progression.a('teleporteur'), this.joueur);
 
     this.majCamera(dt);
     this.majCoupoles(dt);
@@ -287,170 +284,126 @@ export class Game implements Jeu {
     }
   }
 
-  // ---------------------------------------------------------------- La grande fusée et ses voyages
+  // ---------------------------------------------------------------- Mini-fusée (dôme 2016)
 
-  private creerFusee() {
-    const d16 = domeParId('2016'), d26 = domeParId('2026');
-    this.pads = {
-      '2016': { id: '2016', nom: 'Lune · dôme 2016', x: d16.cx, z: d16.cy - 1, surTerre: false },
-      '2026': { id: '2026', nom: 'Lune · dôme 2026', x: d26.cx, z: d26.cy + 4.5, surTerre: false },
-      terre: { id: 'terre', nom: 'Terre · Cap Canaveral', x: TERRE.x, z: TERRE.z, surTerre: true },
-    };
-    let padSauve = '2016';
-    try {
-      padSauve = localStorage.getItem(CLE_PAD) ?? '2016';
-    } catch {
-      /* pas de sauvegarde */
-    }
-    this.lanceur = new Lanceur(this.pads[padSauve] ?? this.pads['2016']);
-    this.scene.add(this.lanceur.objet);
-    const L = this.lanceur;
-    this.interactifs.push({
-      get x() {
-        return L.pad.x;
-      },
-      get z() {
-        return L.pad.z + 0.4;
-      },
-      rayon: 2.9,
-      get texte() {
-        return progression.a('fusee') ? 'Monter dans la fusée' : 'Examiner la fusée';
-      },
-      actif: () => true,
-      agir: async () => {
-        if (!progression.a('fusee')) return this.jouer('fusee');
-        const destinations = Object.values(this.pads).filter((p) => p.id !== L.pad.id);
-        const choix = await ui.choix('Destination ?', destinations.map((p) => ({ id: p.id, texte: p.nom })));
-        this.attendreRelache = true;
-        if (choix) await this.voyager(this.pads[choix]);
-      },
-    });
+  private get enVol() {
+    return !!this.fusee?.pilotee;
   }
 
-  /** Décollage, voyage, atterrissage : le joueur est dans la fusée. */
-  private async voyager(dest: Plateforme) {
-    const L = this.lanceur, j = this.joueur;
-    this.cinematique = true;
-    // Le joueur monte à bord
-    const depart = { x: j.x, z: j.z };
-    await animer(0.6, (k) => {
-      j.placerEn(depart.x + (L.pad.x - depart.x) * k, depart.z + (L.pad.z + 0.3 - depart.z) * k);
-      j.objet.scale.setScalar(1 - k * 0.9);
-    });
-    j.objet.visible = false;
-    const zoomAvant = this.zoomCible;
-    this.zoomCible = 2.6;
-    this.suivre = false;
-
-    // Décollage de fou furieux : la fusée vibre, s'arrache du sol, part en vrille,
-    // fait parfois un ou deux backflips, et file dans le ciel avec des flammes arc-en-ciel.
-    const p0 = L.pad;
-    await animer(0.9, (k) => {
-      L.poussee = 0.3 + k * 0.7;
-      L.pivot.rotation.set((Math.random() - 0.5) * 0.05 * k, 0, (Math.random() - 0.5) * 0.05 * k);
-      this.secousse = 0.5 * k;
-      for (let i = 0; i < 3; i++) this.fumee(p0.x, p0.z);
-    });
-    const flips = Math.random() < 0.6 ? 1 + Math.floor(Math.random() * 2) : 0;
-    await this.acrobaties(p0, 3.6, flips, (k) => 55 * k * k * (3 - 2 * k) * k);
-    L.arcEnCiel = false;
-
-    // Voyage : écran de transition, pendant lequel on change de monde
-    await ui.transition(dest.surTerre ? 'Cap sur la Terre. 384 400 km. Attachez vos ceintures.' : `Retour vers la Lune : ${dest.nom.split('· ')[1]}.`, () => {
-      L.poser(dest);
-      L.altitude = 50;
-      this.environnement(dest.surTerre);
-      j.placerEn(dest.x, dest.z + 0.3);
-      this.cible.set(dest.x, SOL + 50 * 0.35, dest.z);
-      if (this.anthica) {
-        // Anthica ne peut pas quitter la base : elle attend au pied de la fusée, sur la Lune
-        this.anthica.objet.visible = !dest.surTerre;
-        this.anthica.placerEn(dest.x + 1.5, dest.z + 2.5);
-      }
-      this.majCommandes();
-    });
-
-    // Atterrissage (avec, une fois sur trois, un backflip de célébration avant de se poser)
-    const flipArrivee = Math.random() < 0.35 ? 1 : 0;
-    await this.acrobaties(dest, 3.4, flipArrivee, (k) => 50 * Math.pow(1 - k, 3), true);
-    L.arcEnCiel = false;
-    L.pivot.rotation.set(0, 0, 0);
-    L.altitude = 0;
-    L.poussee = 0;
-    this.secousse = 0.25;
-    for (let i = 0; i < 4; i++) this.fumee(dest.x, dest.z);
-    try {
-      localStorage.setItem(CLE_PAD, dest.id);
-    } catch {
-      /* pas de sauvegarde */
+  /** Interactions à pied : E sur les objets, F pour monter sur la mini-fusée. */
+  private interagir() {
+    const f = this.fusee;
+    const presDeLaFusee = f && progression.a('fusee') && Math.hypot(this.joueur.x - f.x, this.joueur.z - f.z) < 1.7;
+    if (presDeLaFusee) {
+      ui.montrerInvite('Monter sur la mini-fusée', 'F');
+      if (!this.attendreRelache && clavier.pressee('KeyF')) this.monter();
+      return;
     }
+    const proche = this.interactifProche();
+    ui.montrerInvite(proche?.texte ?? null);
+    if (proche && !this.attendreRelache && clavier.pressee('KeyE')) proche.agir();
+  }
 
-    // Le joueur ressort au pied de la fusée
-    j.objet.visible = true;
-    await animer(0.6, (k) => {
-      j.placerEn(dest.x, dest.z + 0.3 + k * 2.4);
-      j.objet.scale.setScalar(0.1 + k * 0.9);
-    });
-    j.objet.scale.setScalar(1);
-    this.zoomCible = zoomAvant;
-    this.suivre = true;
-    this.cinematique = false;
-    this.attendreRelache = true;
-    if (dest.surTerre && !progression.a('terre-vue')) {
-      progression.poser('terre-vue');
-      await this.jouer('terre-arrivee');
-    }
+  garerMiniFusee(x: number, z: number, angle: number) {
+    this.fusee = new MiniFusee(x, z, angle);
+    this.scene.add(this.fusee.objet);
   }
 
   /**
-   * Vol acrobatique : `hauteur(k)` donne l'altitude (k de 0 à 1). La fusée vrille, et fait `flips`
-   * backflips complets au milieu du vol. `arrivee` : on se pose (fumée à la fin, pas au début).
+   * Le joueur saute sur la selle, puis décollage de fou furieux : la fusée tremble, s'arrache du sol
+   * en vrillant dans un nuage de poussière et de flammes, et fait parfois un backflip avant de se stabiliser.
    */
-  private acrobaties(pad: Plateforme, duree: number, flips: number, hauteur: (k: number) => number, arrivee = false) {
-    const L = this.lanceur;
-    const vrille = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2) * Math.PI;
-    let prochaine = 0;
-    return animer(duree, (k) => {
-      L.altitude = hauteur(k);
-      L.poussee = arrivee ? 0.5 + 0.5 * (1 - k * 0.5) : 1;
-      // Backflips entre 25 % et 65 % du vol (rotation autour de l'axe x du pivot)
-      const fk = THREE.MathUtils.clamp(arrivee ? (k - 0.05) / 0.35 : (k - 0.25) / 0.4, 0, 1); // à l'arrivée : en haut, loin du sol
-      const flip = flips * Math.PI * 2 * lisse(fk);
-      L.arcEnCiel = fk > 0 && fk < 1 && flips > 0;
-      const tremble = (1 - k) * 0.04;
-      L.pivot.rotation.set(-flip + (Math.random() - 0.5) * tremble, (arrivee ? 1 - k : k) * vrille, (Math.random() - 0.5) * tremble);
-      this.secousse = arrivee ? 0.2 * k : 0.45 * (1 - k);
-      this.cible.set(pad.x, SOL + L.altitude * 0.35, pad.z);
-      // Traînée de flammes et d'étincelles (arc-en-ciel pendant les figures)
-      if ((prochaine -= 1) <= 0) {
-        prochaine = 2;
-        const p = L.tuyere();
-        const couleurs = L.arcEnCiel ? [0xff3b3b, 0xffe03a, 0x45f07a, 0x2fe6ff, 0x9b5cff] : [hex(PAL.orange), hex(PAL.jaune), 0xffffff];
-        this.etincelles(p.x, p.y, p.z, couleurs, 3, -1);
-      }
-      if ((arrivee ? k > 0.75 : k < 0.35) && Math.random() < 0.9) this.fumee(pad.x, pad.z);
+  private async monter() {
+    const f = this.fusee!;
+    this.cinematique = true;
+    const depart = { x: this.joueur.x, z: this.joueur.z };
+    await animer(0.35, (k) => {
+      this.joueur.placerEn(depart.x + (f.x - depart.x) * k, depart.z + (f.z - depart.z) * k, f.angle);
+      this.joueur.objet.position.y = SOL + Math.sin(k * Math.PI) * 0.6 + k * 0.3;
     });
+    f.pilotee = true;
+    this.joueur.asseoir(true);
+    f.objet.add(this.joueur.objet);
+    this.joueur.objet.position.set(0, 0.22, -0.1);
+    this.joueur.objet.rotation.set(0, 0, 0);
+    // Vibrations au sol, flammes qui grossissent
+    await animer(0.7, (k) => {
+      f.flammeDecollage(0.4 + k);
+      f.objet.position.x = f.x + (Math.random() - 0.5) * 0.06 * k;
+      this.secousse = 0.4 * k;
+      for (let i = 0; i < 2; i++) this.poussiere1(f.x, f.z);
+    });
+    // Arrachement en vrille, avec un backflip une fois sur deux
+    if (Math.random() < 0.5) f.flip = 0.001;
+    const angle0 = f.angle;
+    const arcEnCiel = [0xff3b3b, 0xff8a1f, 0xffe03a, 0x45f07a, 0x2fe6ff, 0x9b5cff];
+    await animer(1.1, (k) => {
+      f.altitude = lisse(k);
+      f.angle = angle0 + lisse(k) * Math.PI * 2;
+      f.flammeDecollage(1.4 - k * 0.6);
+      this.secousse = 0.4 * (1 - k);
+      const p = f.tuyere();
+      this.etincelles(p.x, p.y, p.z, f.flip > 0 ? arcEnCiel : [0x9a9aa2, hex(PAL.orange), hex(PAL.jaune)], 2, -0.5);
+    });
+    f.angle = angle0;
+    this.cinematique = false;
+    this.majCommandes();
+    if (!progression.a('mini-fusee-vue')) {
+      progression.poser('mini-fusee-vue');
+      await this.jouer('mini-fusee');
+    }
   }
 
-  /** Lune ou Terre : ciel, brouillard et lumière. */
-  private environnement(terre: boolean) {
-    this.surTerre = terre;
-    const fond = new THREE.Color(terre ? 0x8fc7ff : PAL.fond);
-    this.scene.background = fond;
-    (this.scene.fog as THREE.Fog).color.copy(fond);
-    this.monde.ciel.visible = !terre;
-    this.ciel.color.set(terre ? 0xcfe6ff : 0xb9c8ff);
-    this.ciel.groundColor.set(terre ? 0x6a8a4a : 0x2a2a33);
-    this.ciel.intensity = terre ? 1.4 : 0.9;
-    this.soleil.color.set(terre ? 0xfff2d6 : 0xfff6e8);
-    this.soleil.intensity = terre ? 2.6 : 2.1;
-    COURBURE.uCourbure.value = terre ? 0.006 : 0.012;
+  /** La fusée se pose, puis le joueur saute à terre à côté. */
+  private async descendre() {
+    const f = this.fusee!;
+    if (this.surGouffre(f.x, f.z, RAYON_FUSEE)) return ui.afficherMessage('Descendre ici ? Au-dessus du cratère ? Non.');
+    const cotes = [Math.PI / 2, -Math.PI / 2, Math.PI, 0].map((a) => ({ x: f.x + Math.sin(f.angle + a) * 0.9, z: f.z + Math.cos(f.angle + a) * 0.9 }));
+    const place = cotes.find((p) => !this.bloque(p.x, p.z, RAYON_JOUEUR, true, true));
+    if (!place) return ui.afficherMessage('Pas la place de se poser ici.');
+    this.cinematique = true;
+    f.vx = f.vz = 0;
+    await animer(0.7, (k) => {
+      f.altitude = 1 - lisse(k);
+      f.flammeDecollage(0.6 * (1 - k));
+    });
+    for (let i = 0; i < 6; i++) this.poussiere1(f.x, f.z);
+    this.secousse = 0.15;
+    f.pilotee = false;
+    f.objet.remove(this.joueur.objet);
+    this.scene.add(this.joueur.objet);
+    this.joueur.asseoir(false);
+    await animer(0.3, (k) => {
+      this.joueur.placerEn(f.x + (place.x - f.x) * k, f.z + (place.z - f.z) * k, f.angle);
+      this.joueur.objet.position.y = SOL + 0.3 * (1 - k) + Math.sin(k * Math.PI) * 0.4;
+    });
+    this.joueur.placerEn(place.x, place.z, f.angle);
+    this.cinematique = false;
+    this.attendreRelache = true;
+    this.majCommandes();
   }
 
-  /** Nuage de fumée et de poussière au pied de la fusée. */
-  private fumee(x: number, z: number) {
-    const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * 1.5;
-    this.etincelles(x + Math.cos(a) * r, SOL + 0.2, z + Math.sin(a) * r, [0xd9d9de, 0xb5b5bc, 0xf2f4f7], 2, 0.6);
+  private piloter(dt: number) {
+    const f = this.fusee!;
+    if (clavier.pressee('KeyF')) {
+      this.descendre();
+      return;
+    }
+    const poussee = f.piloter(dt, (x, z) => this.bloque(x, z, RAYON_FUSEE));
+    this.joueur.x = f.x;
+    this.joueur.z = f.z;
+    ui.montrerInvite(null);
+    if ((poussee > 0 && Math.random() < 0.6) || f.flip > 0) {
+      const p = f.tuyere();
+      const c = f.flip > 0 ? [0xff3b3b, 0xffe03a, 0x45f07a, 0x2fe6ff, 0x9b5cff] : [hex(PAL.orange), hex(PAL.jaune), 0xffffff];
+      this.etincelles(p.x, p.y, p.z, c, f.flip > 0 ? 3 : 1, -0.5);
+    }
+  }
+
+  /** Un petit nuage de poussière lunaire autour de (x, z). */
+  private poussiere1(x: number, z: number) {
+    const a = Math.random() * Math.PI * 2, r = 0.4 + Math.random() * 0.8;
+    this.etincelles(x + Math.cos(a) * r, SOL + 0.05, z + Math.sin(a) * r, [0xb5b5bc, 0x9a9aa2, 0xd9d9de], 2, 0.4);
   }
 
   // ---------------------------------------------------------------- PNJ et drones
@@ -463,9 +416,6 @@ export class Game implements Jeu {
       { id: 'okafor', nom: 'Pr Okafor', x: h.cx + 1, z: h.cy - 10, rayon: 3, hologramme: true, couleurs: { tenue: 0xf2f4f7, peau: 0x7a4e2d, cheveux: 0xd9d9de } },
       { id: 'ines', nom: 'Inès, technicienne', x: d26.cx - 3, z: d26.cy - 1, rayon: 2.5, hologramme: true, couleurs: { tenue: hex(PAL.magenta), peau: 0xe8b48a, cheveux: 0x2a1a12 } },
       { id: 'touriste2046', nom: 'Touriste de 2046', x: d46.cx + 2.5, z: d46.cy + 2, rayon: 3, hologramme: true, couleurs: { tenue: hex(PAL.violet), peau: 0xf1c7a0, cheveux: 0xe6d9ff, pantalon: 0xf2f4f7 } },
-      { id: 'dolores', nom: 'Dolores, technicienne du pas de tir', x: TERRE.x + 3, z: TERRE.z + 6, rayon: 4, hologramme: false, couleurs: { tenue: 0xff8a1f, peau: 0xb07850, cheveux: 0x1d1a16, chapeau: 0xf2f4f7 } },
-      { id: 'malik', nom: 'Malik, journaliste', x: TERRE.x - 6, z: TERRE.z + 7, rayon: 4, hologramme: false, couleurs: { tenue: 0x2a5aa8, peau: 0xd9a77a, cheveux: 0x2a1a12, pantalon: 0x2a2d33 } },
-      { id: 'touristeTerre', nom: 'Un touriste', x: TERRE.x + 11, z: TERRE.z + 9, rayon: 4, hologramme: false, couleurs: { tenue: 0xff3fa4, peau: 0xf1c7a0, cheveux: 0xc9a050, pantalon: 0xe8d6a8, chapeau: 0xffe03a } },
     ];
     const t = textesPnj as { indicesLune: Record<string, string>; indiceTerre: string; pnj: Record<string, string[]> };
     for (const def of defs) {
@@ -497,13 +447,15 @@ export class Game implements Jeu {
     }
   }
 
-  /** Chèvres et biquettes sur Terre, chèvres et biquettes spatiales sur la Lune. */
+  /** Chèvres et biquettes spatiales dans les dômes, chèvres astronautes dehors. */
   private creerChevres() {
     const d36 = domeParId('2036'), d46 = domeParId('2046');
-    const troupeaux: [string, { x: number; z: number }, number, number, boolean][] = [
+    const troupeaux: [string, { x: number; z: number }, number, number, boolean, boolean?][] = [
+      // Dehors, sur le régolithe : des chèvres astronautes en combinaison (près du drapeau, de l'atterrisseur, du radiotélescope)
+      ['Chèvre astronaute', { x: 14, z: 97 }, 4, 3, true, true],
+      ['Chèvre astronaute', { x: 118, z: 70 }, 4, 3, true, true],
+      ['Chèvre astronaute', { x: 20, z: 8 }, 5, 2, true, true],
       // nom, lieu, rayon de promenade, nombre, spatiales ?
-      ['Chèvre', { x: TERRE.x - 12, z: TERRE.z - 8 }, 7, 3, false],
-      ['Biquette', { x: TERRE.x - 12, z: TERRE.z - 8 }, 7, 3, false],
       ['Chèvre spatiale', { x: HUB.cx + 5, z: HUB.cy + 9 }, 3.5, 1, true],
       ['Biquette spatiale', { x: HUB.cx + 5, z: HUB.cy + 9 }, 3.5, 1, true],
       ['Chèvre spatiale', { x: d36.cx, z: d36.cy + 3 }, 4, 1, true],
@@ -512,9 +464,9 @@ export class Game implements Jeu {
     ];
     const t = textesChevres as { terre: string[]; lune: string[] };
     let graine = 1;
-    for (const [nom, lieu, rayon, nombre, spatiale] of troupeaux) {
+    for (const [nom, lieu, rayon, nombre, spatiale, astronaute] of troupeaux) {
       for (let i = 0; i < nombre; i++) {
-        const c = new Chevre(nom, lieu, rayon, nom.startsWith('Biquette'), spatiale, graine++);
+        const c = new Chevre(nom, lieu, rayon, nom.startsWith('Biquette'), spatiale, graine++, astronaute ?? false);
         this.chevres.push(c);
         this.scene.add(c.objet);
         const portrait = portraitChevre(spatiale);
@@ -603,14 +555,9 @@ export class Game implements Jeu {
   // ---------------------------------------------------------------- Collisions
 
   /** Vrai si un cercle de rayon `r` en (x, z) touche une case bloquante, un décor ou la fusée. */
-  private bloque(x: number, z: number, r: number, eviterCratere = false) {
-    if (Math.hypot(x - this.lanceur.pad.x, z - this.lanceur.pad.z) < r + 1.3) return true;
-    if (x > TERRE.x - 200) {
-      // Sur Terre : une zone rectangulaire autour du pas de tir
-      if (Math.abs(x - TERRE.x) > TERRE.demi - r || Math.abs(z - TERRE.z) > TERRE.demi - r) return true;
-      if (this.terre.rectangles.some((b) => x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1)) return true;
-      return this.terre.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r);
-    }
+  private bloque(x: number, z: number, r: number, eviterCratere = false, sansFusee = false) {
+    const f = this.fusee;
+    if (f && !f.pilotee && !sansFusee && Math.hypot(x - f.x, z - f.z) < r + 0.5) return true;
     for (let ty = Math.floor(z - r); ty <= Math.floor(z + r); ty++) {
       for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
         const n = this.carte.nature[ty]?.[tx];
@@ -620,6 +567,14 @@ export class Game implements Jeu {
     return this.monde.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r);
   }
 
+  /** Les chèvres astronautes restent dehors, sur le régolithe, loin du cratère. */
+  private bloqueDehors(x: number, z: number) {
+    for (let ty = Math.floor(z - 0.4); ty <= Math.floor(z + 0.4); ty++)
+      for (let tx = Math.floor(x - 0.4); tx <= Math.floor(x + 0.4); tx++) if (this.carte.nature[ty]?.[tx] !== Nature.Vide) return true;
+    const cr = this.carte.cratere;
+    return Math.hypot(x - cr.x, z - cr.z) < cr.r * 2;
+  }
+
   /** Le centre du joueur est au-dessus du noir du cratère (pas sur les marches du bord). */
   private dansLeVide() {
     const cr = this.carte.cratere;
@@ -627,7 +582,7 @@ export class Game implements Jeu {
     return Math.hypot(dx, dz) < cr.rayonEn(Math.atan2(dz, dx)) * 0.72;
   }
 
-  /** Chute dans l'abîme : on tombe en tournoyant… et on atterrit sur une vidéo bien connue. */
+  /** Chute dans l'abîme : on tombe en tournoyant… et le fond du trou réserve une surprise. */
   private async tomber() {
     this.chute = true;
     this.cinematique = true;
@@ -637,12 +592,13 @@ export class Game implements Jeu {
       j.objet.position.y = y0 - 14 * k * k;
       j.objet.rotation.set(k * 9, k * 6, k * 4);
     });
-    await ui.transition('Tu tombes. Longtemps. Très longtemps. Au fond, une mélodie familière…', () => {
-      (window as unknown as { __rickroll: boolean }).__rickroll = true;
-      if (!params.has('auto')) location.href = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
-    });
-    // (en test, ?auto : on remonte au bord du cratère au lieu de quitter la page)
+    (window as unknown as { __rickroll: boolean }).__rickroll = true;
+    ui.enDialogue = true;
+    await rickroll();
+    ui.enDialogue = false;
+    // Réapparition au bord du cratère, côté hub
     const cr = this.carte.cratere;
+    this.etincelles(cr.x - cr.r - 1.6, SOL + 0.5, cr.z, [hex(PAL.cyan), 0xffffff], 12);
     j.objet.rotation.set(0, 0, 0);
     j.placerEn(cr.x - cr.r - 1.6, cr.z);
     this.suivre = true;
@@ -685,8 +641,10 @@ export class Game implements Jeu {
   }
 
   majCommandes() {
+    if (this.enVol) return ui.majCommandes(['ZQSD : piloter', 'Espace : turbo (backflip !)', 'F : descendre'], true);
     const extra = ['Molette : zoom'];
-    if (progression.a('teleporteur') && !this.surTerre) extra.push('Clic : se téléporter');
+    if (progression.a('fusee')) extra.push('F : mini-fusée');
+    if (progression.a('teleporteur')) extra.push('Clic : se téléporter');
     ui.majCommandes(extra);
   }
 
