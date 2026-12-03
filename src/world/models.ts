@@ -957,3 +957,53 @@ export function panneauTexte(lignes: string[], fond = '#2a5aa8') {
   g.add(pied.groupe(), p);
   return g;
 }
+
+// ---------------------------------------------------------------- Chèvres et biquettes (et version spatiale)
+
+export interface ModeleChevre {
+  racine: THREE.Group;
+  corps: THREE.Group;
+  pattes: THREE.Group[];
+  tete: THREE.Group;
+}
+
+/** Chèvre voxel (biquette si `petite`), avec casque de verre et réservoir si `spatiale`. */
+export function chevre(petite: boolean, spatiale: boolean, graine: number): ModeleChevre {
+  const r = rng(graine);
+  const robe = [0xf2efe6, 0xe8dcc4, 0x8a6a4a, 0x5a4636][Math.floor(r() * 4)];
+  const tache = teinte(robe, robe > 0xa00000 ? -0.3 : 0.35);
+  const racine = new THREE.Group();
+  const corps = new THREE.Group();
+  racine.add(corps);
+  const ech = petite ? 0.65 : 1;
+  racine.scale.setScalar(ech);
+
+  const tronc = new Modele();
+  tronc.mat.box(-3, 0, -5, 3, 5, 5, (x, y, z) => ((x + z) % 5 === 0 && y > 1 ? tache : robe));
+  tronc.mat.box(-1, 4, -6, 1, 6, -5, robe); // queue
+  if (spatiale) tronc.mat.box(-2, 5, -3, 2, 8, 1, 0xd9dde3).box(-1, 8, -2, 1, 9, 0, C.cyan); // réservoir d'oxygène
+  const t = tronc.groupe();
+  t.position.y = 0.4;
+  corps.add(t);
+
+  const pattes: THREE.Group[] = [];
+  for (const [x, z] of [[-0.2, 0.35], [0.2, 0.35], [-0.2, -0.35], [0.2, -0.35]]) {
+    const p = new Modele();
+    p.mat.box(0, 1, 0, 1, 4, 1, robe).box(0, 0, 0, 1, 1, 1, 0x2a2420);
+    pattes.push(pivot(p.groupe(), x, 0.42, z, -0.4));
+  }
+  racine.add(...pattes);
+
+  const crane = new Modele();
+  crane.mat.box(-2, 0, 0, 2, 4, 5, robe);
+  crane.mat.box(-1, 0, 5, 1, 2, 6, 0xd9a0a0); // museau
+  crane.mat.box(-1, -2, 3, 1, 0, 4, tache); // barbichette
+  crane.mat.set(-2, 2, 4, 0x1d1a16).set(1, 2, 4, 0x1d1a16); // yeux
+  crane.mat.box(-3, 2, 1, -2, 3, 3, robe).box(2, 2, 1, 3, 3, 3, robe); // oreilles
+  if (!petite) crane.mat.box(-2, 4, 1, -1, 7, 2, 0xb9a88a).box(1, 4, 1, 2, 7, 2, 0xb9a88a).set(-2, 7, 0, 0xb9a88a).set(1, 7, 0, 0xb9a88a); // cornes
+  if (spatiale) crane.verre.box(-4, -3, -2, 4, 8, 8, 0xcfe8ff); // casque de verre
+  const tete = crane.groupe();
+  tete.position.set(0, 0.8, 0.45);
+  corps.add(tete);
+  return { racine, corps, pattes, tete };
+}

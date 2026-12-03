@@ -125,10 +125,11 @@ export function construireMonde(carte: Carte): Monde {
     for (let x = 0; x < carte.largeur; x++) {
       const u = uCratere(x, y);
       if (carte.nature[y][x] === Nature.Gouffre) {
-        const prof = 0.35 + 3.1 * Math.pow(Math.max(0, 1 - u), 0.55) + alea() * 0.25;
+        // Les parois descendent en marches, puis plongent dans un noir sans fond
+        const prof = u > 0.72 ? 0.4 + (1 - u) * 4 + alea() * 0.2 : 14;
         h[y][x] = -prof;
         fondY = Math.min(fondY, -prof);
-        coul[y][x] = u < 0.3 ? 0x4a2418 : u < 0.6 ? teinte(0x3a322c, -alea() * 0.2) : teinte(0x5e5650, -alea() * 0.2);
+        coul[y][x] = u > 0.85 ? teinte(0x5e5650, -alea() * 0.2) : u > 0.72 ? teinte(0x2a2622, -alea() * 0.2) : 0x000000;
       } else if (carte.nature[y][x] === Nature.Vide && u < 1.7) {
         h[y][x] = 0.1 + (1.7 - u) * 0.35 + alea() * 0.12;
         coul[y][x] = teinte(0x8a8580, -alea() * 0.15);
@@ -173,7 +174,9 @@ export function construireMonde(carte: Carte): Monde {
   for (let i = 0; i < posPlaine.count; i++) {
     const x = posPlaine.getX(i), z = posPlaine.getZ(i);
     const dansCarte = x > -4 && x < carte.largeur + 4 && z > -4 && z < carte.hauteur + 4;
-    let y = -0.01, ombre = 0;
+    // Sous la base, la plaine s'enfonce loin : sinon elle masquerait le fond du cratère
+    const sousLaBase = x > 3 && x < carte.largeur - 3 && z > 3 && z < carte.hauteur - 3;
+    let y = sousLaBase ? -40 : -0.01, ombre = 0;
     if (!dansCarte) {
       for (const c of grandsCrateres) {
         const d = Math.hypot(x - c.x, z - c.z) / c.r;
@@ -389,14 +392,13 @@ export function construireMonde(carte: Carte): Monde {
     poser(r, tx + alea(), ty + alea(), 0, h[ty][tx]);
   }
 
-  // ---- Le cratère : météorite au fond, débris et éclats de verre autour
+  // ---- Le cratère : un abîme noir, débris et éclats de verre autour
   const fond = new THREE.Vector3(cr.x, fondY + 0.15, cr.z);
-  const caillou = M.meteorite();
-  caillou.position.copy(fond);
-  racine.add(caillou);
-  const braise = new THREE.PointLight(0xff6a2a, 25, 7, 1.5);
-  braise.position.set(cr.x, fondY + 1.2, cr.z);
-  racine.add(braise);
+  // Un disque noir mat couvre le fond : on ne voit rien, ce qui est précisément le but
+  const abime = new THREE.Mesh(new THREE.CircleGeometry(cr.r * 1.3, 24), new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }));
+  abime.rotation.x = -Math.PI / 2;
+  abime.position.set(cr.x, -3.5, cr.z);
+  racine.add(abime);
   for (let i = 0; i < 26; i++) {
     const a = alea() * Math.PI * 2, u = 1.05 + alea() * 0.7;
     const x = cr.x + Math.cos(a) * cr.rayonEn(a) * u, z = cr.z + Math.sin(a) * cr.rayonEn(a) * u;

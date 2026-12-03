@@ -114,3 +114,29 @@ export function portraitPnj(c: { tenue: number; peau: number; cheveux: number; c
   }
   return cachePnj.get(cle)!;
 }
+
+/** Portrait de chèvre (avec casque de verre pour la version spatiale). */
+export function portraitChevre(spatiale: boolean) {
+  const cle = `chevre-${spatiale}`;
+  if (!cachePnj.has(cle)) {
+    cachePnj.set(cle, canvas((x) => {
+      if (spatiale) fondHolo(x);
+      else px(x, 0, 0, 32, 32, '#8fc7ff');
+      px(x, 9, 4, 2, 6, '#b9a88a'); px(x, 21, 4, 2, 6, '#b9a88a'); // cornes
+      px(x, 5, 11, 5, 3, '#e8e2d4'); px(x, 22, 11, 5, 3, '#e8e2d4'); // oreilles
+      px(x, 10, 9, 12, 14, '#f2efe6'); // tête
+      px(x, 12, 14, 2, 2, '#1d1a16'); px(x, 18, 14, 2, 2, '#1d1a16'); // yeux
+      px(x, 13, 19, 6, 4, '#d9a0a0'); // museau
+      px(x, 15, 23, 2, 5, '#cfc6b4'); // barbichette
+      if (spatiale) {
+        x.strokeStyle = 'rgba(207,232,255,0.9)';
+        x.lineWidth = 2;
+        x.beginPath();
+        x.arc(16, 16, 13, 0, Math.PI * 2);
+        x.stroke();
+        px(x, 9, 7, 3, 2, 'rgba(255,255,255,0.8)');
+      }
+    }));
+  }
+  return cachePnj.get(cle)!;
+}

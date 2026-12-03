@@ -16,9 +16,11 @@ import { Player, RAYON_JOUEUR } from './entities/Player';
 import { Anthica } from './entities/Anthica';
 import { Lanceur, type Plateforme } from './entities/Lanceur';
 import { Pnj, type DefPnj } from './entities/Pnj';
+import { Chevre } from './entities/Chevre';
+import textesChevres from './data/chevres.json';
 import { Teleporteur } from './systems/Teleport';
 import { ui } from './ui/Interface';
-import { portraitPnj } from './ui/portraits';
+import { portraitPnj, portraitChevre } from './ui/portraits';
 import { dialogue, type Replique } from './systems/DialogueManager';
 import { progression } from './systems/Progress';
 import { installerDomes } from './domes';
@@ -71,6 +73,7 @@ export class Game implements Jeu {
   private pads!: Record<string, Plateforme>;
   private teleporteur!: Teleporteur;
   private pnjs: Pnj[] = [];
+  private chevres: Chevre[] = [];
   private drones: Drone[] = [];
   private filantes: EtoileFilante[] = [];
   private interactifs: Interactif[] = [];
@@ -87,7 +90,7 @@ export class Game implements Jeu {
   private zoomCible = 2.6;
   private majParImage: ((dt: number, t: number) => void)[] = [];
   private images = 0;
-  private prochaineBraise = 0;
+  private chute = false; // le joueur est tombé dans le cratère
   private prochaineFilante = 2;
   private fps = { images: 0, temps: 0, valeur: 0 };
 
@@ -141,7 +144,7 @@ export class Game implements Jeu {
 
     this.teleporteur = new Teleporteur(
       this.renderer.domElement, this.camera, this.carte,
-      (x, z) => this.bloque(x, z, RAYON_JOUEUR),
+      (x, z) => this.bloque(x, z, RAYON_JOUEUR, true),
       (x, z) => this.teleporter(x, z),
       (raison) => ui.afficherMessage(raison),
     );
@@ -156,6 +159,7 @@ export class Game implements Jeu {
     installerDomes(this);
     this.creerFusee();
     this.creerPnj();
+    this.creerChevres();
     this.creerDrones();
     this.restaurerPortes();
     this.majCommandes();
@@ -231,24 +235,21 @@ export class Game implements Jeu {
     }
     this.terre.ocean.position.y = SOL - 0.35 + Math.sin(t * 0.8) * 0.04;
     if (!this.surTerre) this.majCiel(dt);
-    if ((this.prochaineBraise -= dt) <= 0) {
-      this.prochaineBraise = 0.12;
-      const f = this.monde.fondCratere;
-      this.etincelles(f.x + (Math.random() - 0.5) * 0.8, f.y + 0.8, f.z + (Math.random() - 0.5) * 0.8, [hex(PAL.orange), 0xff5a1f, hex(PAL.jaune)], 1, 0.8);
-    }
 
     if (!this.libre) {
       this.joueur.immobile();
       ui.montrerInvite(null);
     } else {
       this.joueur.update(dt, clavier.direction(), (x, z) => this.bloque(x, z, RAYON_JOUEUR));
+      if (!this.chute && this.dansLeVide()) this.tomber();
       if (this.attendreRelache && !clavier.enfoncee('KeyE')) this.attendreRelache = false;
       const proche = this.interactifProche();
       ui.montrerInvite(proche?.texte ?? null);
       if (proche && !this.attendreRelache && clavier.pressee('KeyE')) proche.agir();
     }
-    for (const p of this.pnjs) p.update(dt, this.joueur, (x, z) => this.bloque(x, z, 0.3));
-    this.lanceur.update();
+    for (const p of this.pnjs) p.update(dt, this.joueur, (x, z) => this.bloque(x, z, 0.3, true));
+    for (const c of this.chevres) c.update(dt, (x, z) => this.bloque(x, z, 0.3, true));
+    this.lanceur.update(t);
     this.anthica?.update(dt, this.joueur);
     this.teleporteur.update(dt, this.libre && !this.surTerre && progression.a('teleporteur'), this.joueur);
 
@@ -341,15 +342,18 @@ export class Game implements Jeu {
     this.zoomCible = 2.6;
     this.suivre = false;
 
-    // Décollage : flammes, fumée au sol, tremblement
+    // Décollage de fou furieux : la fusée vibre, s'arrache du sol, part en vrille,
+    // fait parfois un ou deux backflips, et file dans le ciel avec des flammes arc-en-ciel.
     const p0 = L.pad;
-    await animer(3.4, (k) => {
-      L.poussee = 1;
-      L.altitude = 50 * k * k * k;
-      this.secousse = 0.3 * (1 - k);
-      this.cible.set(p0.x, SOL + L.altitude * 0.35, p0.z);
-      if (k < 0.5 && Math.random() < 0.8) this.fumee(p0.x, p0.z);
+    await animer(0.9, (k) => {
+      L.poussee = 0.3 + k * 0.7;
+      L.pivot.rotation.set((Math.random() - 0.5) * 0.05 * k, 0, (Math.random() - 0.5) * 0.05 * k);
+      this.secousse = 0.5 * k;
+      for (let i = 0; i < 3; i++) this.fumee(p0.x, p0.z);
     });
+    const flips = Math.random() < 0.6 ? 1 + Math.floor(Math.random() * 2) : 0;
+    await this.acrobaties(p0, 3.6, flips, (k) => 55 * k * k * (3 - 2 * k) * k);
+    L.arcEnCiel = false;
 
     // Voyage : écran de transition, pendant lequel on change de monde
     await ui.transition(dest.surTerre ? 'Cap sur la Terre. 384 400 km. Attachez vos ceintures.' : `Retour vers la Lune : ${dest.nom.split('· ')[1]}.`, () => {
@@ -366,14 +370,11 @@ export class Game implements Jeu {
       this.majCommandes();
     });
 
-    // Atterrissage
-    await animer(3.4, (k) => {
-      const e = 1 - Math.pow(1 - k, 3);
-      L.altitude = 50 * (1 - e);
-      L.poussee = 0.4 + 0.6 * (1 - k * 0.6);
-      this.cible.set(dest.x, SOL + L.altitude * 0.35, dest.z);
-      if (k > 0.75 && Math.random() < 0.8) this.fumee(dest.x, dest.z);
-    });
+    // Atterrissage (avec, une fois sur trois, un backflip de célébration avant de se poser)
+    const flipArrivee = Math.random() < 0.35 ? 1 : 0;
+    await this.acrobaties(dest, 3.4, flipArrivee, (k) => 50 * Math.pow(1 - k, 3), true);
+    L.arcEnCiel = false;
+    L.pivot.rotation.set(0, 0, 0);
     L.altitude = 0;
     L.poussee = 0;
     this.secousse = 0.25;
@@ -399,6 +400,36 @@ export class Game implements Jeu {
       progression.poser('terre-vue');
       await this.jouer('terre-arrivee');
     }
+  }
+
+  /**
+   * Vol acrobatique : `hauteur(k)` donne l'altitude (k de 0 à 1). La fusée vrille, et fait `flips`
+   * backflips complets au milieu du vol. `arrivee` : on se pose (fumée à la fin, pas au début).
+   */
+  private acrobaties(pad: Plateforme, duree: number, flips: number, hauteur: (k: number) => number, arrivee = false) {
+    const L = this.lanceur;
+    const vrille = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 2) * Math.PI;
+    let prochaine = 0;
+    return animer(duree, (k) => {
+      L.altitude = hauteur(k);
+      L.poussee = arrivee ? 0.5 + 0.5 * (1 - k * 0.5) : 1;
+      // Backflips entre 25 % et 65 % du vol (rotation autour de l'axe x du pivot)
+      const fk = THREE.MathUtils.clamp(arrivee ? (k - 0.05) / 0.35 : (k - 0.25) / 0.4, 0, 1); // à l'arrivée : en haut, loin du sol
+      const flip = flips * Math.PI * 2 * lisse(fk);
+      L.arcEnCiel = fk > 0 && fk < 1 && flips > 0;
+      const tremble = (1 - k) * 0.04;
+      L.pivot.rotation.set(-flip + (Math.random() - 0.5) * tremble, (arrivee ? 1 - k : k) * vrille, (Math.random() - 0.5) * tremble);
+      this.secousse = arrivee ? 0.2 * k : 0.45 * (1 - k);
+      this.cible.set(pad.x, SOL + L.altitude * 0.35, pad.z);
+      // Traînée de flammes et d'étincelles (arc-en-ciel pendant les figures)
+      if ((prochaine -= 1) <= 0) {
+        prochaine = 2;
+        const p = L.tuyere();
+        const couleurs = L.arcEnCiel ? [0xff3b3b, 0xffe03a, 0x45f07a, 0x2fe6ff, 0x9b5cff] : [hex(PAL.orange), hex(PAL.jaune), 0xffffff];
+        this.etincelles(p.x, p.y, p.z, couleurs, 3, -1);
+      }
+      if ((arrivee ? k > 0.75 : k < 0.35) && Math.random() < 0.9) this.fumee(pad.x, pad.z);
+    });
   }
 
   /** Lune ou Terre : ciel, brouillard et lumière. */
@@ -463,6 +494,47 @@ export class Game implements Jeu {
           ]);
         },
       });
+    }
+  }
+
+  /** Chèvres et biquettes sur Terre, chèvres et biquettes spatiales sur la Lune. */
+  private creerChevres() {
+    const d36 = domeParId('2036'), d46 = domeParId('2046');
+    const troupeaux: [string, { x: number; z: number }, number, number, boolean][] = [
+      // nom, lieu, rayon de promenade, nombre, spatiales ?
+      ['Chèvre', { x: TERRE.x - 12, z: TERRE.z - 8 }, 7, 3, false],
+      ['Biquette', { x: TERRE.x - 12, z: TERRE.z - 8 }, 7, 3, false],
+      ['Chèvre spatiale', { x: HUB.cx + 5, z: HUB.cy + 9 }, 3.5, 1, true],
+      ['Biquette spatiale', { x: HUB.cx + 5, z: HUB.cy + 9 }, 3.5, 1, true],
+      ['Chèvre spatiale', { x: d36.cx, z: d36.cy + 3 }, 4, 1, true],
+      ['Biquette spatiale', { x: d36.cx, z: d36.cy + 3 }, 4, 2, true],
+      ['Chèvre spatiale', { x: d46.cx - 2, z: d46.cy + 3 }, 3, 1, true],
+    ];
+    const t = textesChevres as { terre: string[]; lune: string[] };
+    let graine = 1;
+    for (const [nom, lieu, rayon, nombre, spatiale] of troupeaux) {
+      for (let i = 0; i < nombre; i++) {
+        const c = new Chevre(nom, lieu, rayon, nom.startsWith('Biquette'), spatiale, graine++);
+        this.chevres.push(c);
+        this.scene.add(c.objet);
+        const portrait = portraitChevre(spatiale);
+        this.interactifs.push({
+          get x() {
+            return c.x;
+          },
+          get z() {
+            return c.z;
+          },
+          rayon: 1.3,
+          texte: `Caresser la ${nom.toLowerCase()}`,
+          actif: () => true,
+          agir: () => {
+            const lignes = spatiale ? t.lune : t.terre;
+            this.etincelles(c.x, SOL + 1, c.z, [0xff3fa4, 0xffffff], 4, 1);
+            return this.jouerRepliques([{ qui: nom, texte: lignes[Math.floor(Math.random() * lignes.length)], portrait }]);
+          },
+        });
+      }
     }
   }
 
@@ -531,7 +603,7 @@ export class Game implements Jeu {
   // ---------------------------------------------------------------- Collisions
 
   /** Vrai si un cercle de rayon `r` en (x, z) touche une case bloquante, un décor ou la fusée. */
-  private bloque(x: number, z: number, r: number) {
+  private bloque(x: number, z: number, r: number, eviterCratere = false) {
     if (Math.hypot(x - this.lanceur.pad.x, z - this.lanceur.pad.z) < r + 1.3) return true;
     if (x > TERRE.x - 200) {
       // Sur Terre : une zone rectangulaire autour du pas de tir
@@ -542,10 +614,40 @@ export class Game implements Jeu {
     for (let ty = Math.floor(z - r); ty <= Math.floor(z + r); ty++) {
       for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
         const n = this.carte.nature[ty]?.[tx];
-        if (n === undefined || n === Nature.Vide || n === Nature.Mur || n === Nature.Porte || n === Nature.Gouffre) return true;
+        if (n === undefined || n === Nature.Vide || n === Nature.Mur || n === Nature.Porte || (eviterCratere && n === Nature.Gouffre)) return true;
       }
     }
     return this.monde.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r);
+  }
+
+  /** Le centre du joueur est au-dessus du noir du cratère (pas sur les marches du bord). */
+  private dansLeVide() {
+    const cr = this.carte.cratere;
+    const dx = this.joueur.x - cr.x, dz = this.joueur.z - cr.z;
+    return Math.hypot(dx, dz) < cr.rayonEn(Math.atan2(dz, dx)) * 0.72;
+  }
+
+  /** Chute dans l'abîme : on tombe en tournoyant… et on atterrit sur une vidéo bien connue. */
+  private async tomber() {
+    this.chute = true;
+    this.cinematique = true;
+    this.suivre = false;
+    const j = this.joueur, y0 = SOL;
+    await animer(1.8, (k) => {
+      j.objet.position.y = y0 - 14 * k * k;
+      j.objet.rotation.set(k * 9, k * 6, k * 4);
+    });
+    await ui.transition('Tu tombes. Longtemps. Très longtemps. Au fond, une mélodie familière…', () => {
+      (window as unknown as { __rickroll: boolean }).__rickroll = true;
+      if (!params.has('auto')) location.href = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    });
+    // (en test, ?auto : on remonte au bord du cratère au lieu de quitter la page)
+    const cr = this.carte.cratere;
+    j.objet.rotation.set(0, 0, 0);
+    j.placerEn(cr.x - cr.r - 1.6, cr.z);
+    this.suivre = true;
+    this.cinematique = false;
+    this.chute = false;
   }
 
   surGouffre(x: number, z: number, r = RAYON_JOUEUR) {
