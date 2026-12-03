@@ -1,22 +1,23 @@
-// Transforme la description géométrique (mapData) en grille de tuiles :
-// sol des dômes, couloirs, parois de verre, portes et gouffre.
+// Transforme la description géométrique (mapData) en grille logique :
+// sol des dômes, couloirs, parois de verre, portes et gouffre. Le rendu 3D lit cette grille.
 
 import { CARTE, DOMES, HUB, LARGEUR_COULOIR, GOUFFRE, type Dome } from './mapData';
-import { TUILE, ZONES_ACCENT, rng } from './textures';
 
 export enum Nature { Vide, Sol, Couloir, Mur, Porte, Gouffre }
 
 export interface Carte {
   largeur: number;
   hauteur: number;
-  tuiles: number[][]; // index de rendu
   nature: Nature[][];
   zone: (string | null)[][]; // dôme ou couloir auquel appartient la case
+  bord: boolean[][]; // case de sol au bord d'un dôme (lumières colorées)
   portes: Record<string, [number, number][]>; // id du dôme -> cases de la porte
   gouffre: [number, number][];
 }
 
-const marchable = (n: Nature) => n === Nature.Sol || n === Nature.Couloir || n === Nature.Porte || n === Nature.Gouffre;
+export const marchable = (n: Nature) => n === Nature.Sol || n === Nature.Couloir || n === Nature.Porte || n === Nature.Gouffre;
+export const TOUS_LES_DOMES: Dome[] = [HUB, ...DOMES];
+export const domeParId = (id: string) => TOUS_LES_DOMES.find((d) => d.id === id)!;
 
 // Distance d'un point au segment AB et position projetée (en tuiles depuis A)
 function projection(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
@@ -32,17 +33,19 @@ export function construireCarte(): Carte {
   const grille = <V>(v: V) => Array.from({ length: hauteur }, () => Array<V>(largeur).fill(v));
   const nature = grille<Nature>(Nature.Vide);
   const zone = grille<string | null>(null);
+  const bord = grille(false);
   const portes: Carte['portes'] = {};
   const gouffre: [number, number][] = [];
 
-  // 1. Sol des dômes
-  const tousLesDomes: Dome[] = [HUB, ...DOMES];
-  for (const d of tousLesDomes) {
+  // 1. Sol des dômes (et cases de bord, qui portent les lumières colorées)
+  for (const d of TOUS_LES_DOMES) {
     for (let y = 0; y < hauteur; y++) {
       for (let x = 0; x < largeur; x++) {
-        if (Math.hypot(x + 0.5 - d.cx, y + 0.5 - d.cy) <= d.r) {
+        const dist = Math.hypot(x + 0.5 - d.cx, y + 0.5 - d.cy);
+        if (dist <= d.r) {
           nature[y][x] = Nature.Sol;
           zone[y][x] = d.id;
+          bord[y][x] = dist > d.r - 1.3 && (x + y) % 2 === 0;
         }
       }
     }
@@ -87,44 +90,5 @@ export function construireCarte(): Carte {
     }
   }
 
-  // 4. Choix de la tuile affichée pour chaque case
-  const alea = rng(42);
-  const tuiles = grille<number>(0);
-  for (let y = 0; y < hauteur; y++) {
-    for (let x = 0; x < largeur; x++) {
-      const n = nature[y][x];
-      const dessous = nature[y + 1]?.[x];
-      const dessus = nature[y - 1]?.[x];
-      switch (n) {
-        case Nature.Vide:
-          tuiles[y][x] = TUILE.VIDE + (alea() < 0.04 ? 3 : Math.floor(alea() * 3));
-          break;
-        case Nature.Mur:
-          // Si le sol est juste en dessous, on voit la face de la paroi : c'est la fausse 3D.
-          tuiles[y][x] = dessous !== undefined && marchable(dessous) ? TUILE.MUR_FACE : TUILE.MUR_HAUT;
-          break;
-        case Nature.Couloir:
-          tuiles[y][x] = TUILE.COULOIR;
-          break;
-        case Nature.Porte:
-          tuiles[y][x] = TUILE.PORTE;
-          break;
-        case Nature.Gouffre:
-          tuiles[y][x] = dessus !== Nature.Gouffre ? TUILE.FALAISE : TUILE.GOUFFRE;
-          break;
-        case Nature.Sol: {
-          const id = zone[y][x]!;
-          const d = tousLesDomes.find((dd) => dd.id === id)!;
-          const bord = Math.hypot(x + 0.5 - d.cx, y + 0.5 - d.cy) > d.r - 1.3;
-          if (bord && (x + y) % 2 === 0) tuiles[y][x] = TUILE.ACCENT + ZONES_ACCENT.indexOf(id);
-          else tuiles[y][x] = (id === 'hub' ? TUILE.HUB : TUILE.SOL) + ((x + y) % 2);
-          break;
-        }
-      }
-    }
-  }
-
-  return { largeur, hauteur, tuiles, nature, zone, portes, gouffre };
+  return { largeur, hauteur, nature, zone, bord, portes, gouffre };
 }
-
-export { marchable };
