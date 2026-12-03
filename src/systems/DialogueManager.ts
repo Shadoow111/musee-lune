@@ -6,6 +6,8 @@
 //   "materialiser"          Anthica prend forme (dôme 2026)
 //   "empreinte"             Anthica ouvre la porte blindée du dôme 2036
 //   "calcul:MOT-DE-PASSE"   la puce quantique calcule le code de la porte 2046
+//   "cafe"                  la machine Litha prépare un café (loader du défi Litha Espresso)
+//   "fin"                   lance l'écran de fin
 
 import intro from '../data/dialogues/intro.json';
 import dome2006 from '../data/dialogues/dome2006.json';
@@ -14,6 +16,8 @@ import dome2026 from '../data/dialogues/dome2026.json';
 import dome2036 from '../data/dialogues/dome2036.json';
 import dome2046 from '../data/dialogues/dome2046.json';
 import portes from '../data/dialogues/portes.json';
+import hub from '../data/dialogues/hub.json';
+import final from '../data/dialogues/final.json';
 
 export type Locuteur = 'Anthica' | 'Système';
 
@@ -24,7 +28,7 @@ export interface Replique {
   humeur?: 'neutre' | 'joie' | 'surprise'; // portrait d'Anthica (une fois matérialisée)
 }
 
-const DIALOGUES: Record<string, Replique[]> = { ...intro, ...dome2006, ...dome2016, ...dome2026, ...dome2036, ...dome2046, ...portes } as Record<string, Replique[]>;
+const DIALOGUES: Record<string, Replique[]> = { ...intro, ...dome2006, ...dome2016, ...dome2026, ...dome2036, ...dome2046, ...portes, ...hub, ...final } as Record<string, Replique[]>;
 
 export function dialogue(id: string): Replique[] {
   const d = DIALOGUES[id];

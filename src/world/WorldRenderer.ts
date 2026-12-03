@@ -19,6 +19,7 @@ export const HAUTEUR = {
   [Nature.Mur]: 0.45,
 };
 export const SOL = 0.25; // hauteur du sol intérieur
+export const DEPART_HUB = 3.4; // le socle d'arrivée est à cette distance au sud du centre du hub
 const HAUT_MUR = 1.65;
 
 export interface Obstacle { x: number; z: number; r: number }
@@ -36,6 +37,24 @@ export interface Monde {
 }
 
 const REGOLITHE = PAL.regolithe.map(hex);
+void REGOLITHE;
+
+/** Bruit doux (somme de sinusoïdes) : dessine des « mers » lunaires sombres et des hautes terres claires. */
+const bruitLune = (x: number, y: number) =>
+  Math.sin(x * 0.071 + Math.cos(y * 0.053) * 1.7) * 0.5 + Math.sin(y * 0.089 - x * 0.031) * 0.35 + Math.sin((x + y) * 0.19) * 0.15;
+
+function couleurRegolithe(x: number, y: number, r: number) {
+  const n = bruitLune(x, y); // environ -1 à 1
+  const base = n < -0.25 ? 0x5d5d63 : n < 0.15 ? 0x6c6c72 : n < 0.5 ? 0x77777d : 0x828288;
+  return teinte(base, (r - 0.5) * 0.12);
+}
+
+/** Profil d'un cratère : cuvette, puis bourrelet. `d` = distance au centre / rayon. */
+function profilCratere(d: number, profondeur: number) {
+  if (d < 1) return -profondeur * (1 - d * d);
+  if (d < 1.45) return profondeur * 0.45 * Math.sin(((d - 1) / 0.45) * Math.PI);
+  return 0;
+}
 
 export function construireMonde(carte: Carte): Monde {
   const racine = new THREE.Group();
@@ -54,7 +73,7 @@ export function construireMonde(carte: Carte): Monde {
     ligne.map((n, x) => {
       const pair = (x + y) % 2 === 0;
       switch (n) {
-        case Nature.Vide: return REGOLITHE[Math.floor(alea() * 4)];
+        case Nature.Vide: return couleurRegolithe(x, y, alea());
         case Nature.Sol: return AMBIANCE[carte.zone[y][x]!].sol[pair ? 0 : 1];
         case Nature.Couloir: case Nature.Porte: return pair ? 0x767a82 : 0x70747b;
         case Nature.Mur: return 0x7c8792;
@@ -63,7 +82,31 @@ export function construireMonde(carte: Carte): Monde {
     }),
   );
 
-  // Cratères décoratifs de la plaine
+  // Cratères procéduraux : uniquement sur le régolithe, loin des parois
+  const libreAutour = (cx: number, cy: number, r: number) => {
+    for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (carte.nature[y]?.[x] !== Nature.Vide) return false;
+    return true;
+  };
+  const crateres = [...CRATERES.map((c) => ({ ...c }))];
+  for (let i = 0; i < 260 && crateres.length < 70; i++) {
+    const taille = 1 + Math.floor(alea() * alea() * 5);
+    const c = { x: Math.floor(alea() * carte.largeur), y: Math.floor(alea() * carte.hauteur), taille };
+    if (libreAutour(c.x, c.y, taille + 2)) crateres.push(c);
+  }
+  for (const c of crateres) {
+    const prof = 0.12 + c.taille * 0.07;
+    for (let y = Math.floor(c.y - c.taille * 1.5); y <= c.y + c.taille * 1.5; y++) {
+      for (let x = Math.floor(c.x - c.taille * 1.5); x <= c.x + c.taille * 1.5; x++) {
+        if (carte.nature[y]?.[x] !== Nature.Vide) continue;
+        const d = Math.hypot(x - c.x, y - c.y) / c.taille;
+        const dh = profilCratere(d, prof);
+        if (dh === 0) continue;
+        h[y][x] = Math.round(dh * 16) / 16; // marches nettes, façon voxel
+        coul[y][x] = dh < 0 ? teinte(coul[y][x], -0.12 - (1 - d) * 0.12) : teinte(coul[y][x], 0.14);
+      }
+    }
+  }
+  // Les cratères du schéma gardent leur forme d'origine (anciens rebords)
   for (const c of CRATERES) {
     for (let y = c.y - c.taille - 1; y <= c.y + c.taille + 1; y++) {
       for (let x = c.x - c.taille - 1; x <= c.x + c.taille + 1; x++) {
@@ -120,9 +163,34 @@ export function construireMonde(carte: Carte): Monde {
   racine.add(sol);
 
   // Plaine lunaire au-delà de la carte (subdivisée pour bien suivre la courbure)
-  const plaine = new THREE.Mesh(new THREE.PlaneGeometry(800, 800, 100, 100), new THREE.MeshStandardMaterial({ color: 0x6f6f75, roughness: 1 }));
-  plaine.rotation.x = -Math.PI / 2;
-  plaine.position.set(carte.largeur / 2, -0.01, carte.hauteur / 2);
+  const formePlaine = new THREE.PlaneGeometry(800, 800, 220, 220);
+  formePlaine.rotateX(-Math.PI / 2);
+  formePlaine.translate(carte.largeur / 2, -0.01, carte.hauteur / 2);
+  const grandsCrateres = Array.from({ length: 140 }, () => ({ x: carte.largeur / 2 + (alea() - 0.5) * 700, z: carte.hauteur / 2 + (alea() - 0.5) * 700, r: 3 + alea() * alea() * 22 }));
+  const posPlaine = formePlaine.getAttribute('position');
+  const coulPlaine: number[] = [];
+  const cc = new THREE.Color();
+  for (let i = 0; i < posPlaine.count; i++) {
+    const x = posPlaine.getX(i), z = posPlaine.getZ(i);
+    const dansCarte = x > -4 && x < carte.largeur + 4 && z > -4 && z < carte.hauteur + 4;
+    let y = -0.01, ombre = 0;
+    if (!dansCarte) {
+      for (const c of grandsCrateres) {
+        const d = Math.hypot(x - c.x, z - c.z) / c.r;
+        if (d < 1.45) {
+          y += profilCratere(d, c.r * 0.16);
+          ombre += d < 1 ? -0.1 : 0.06;
+        }
+      }
+      y += Math.sin(x * 0.05) * Math.cos(z * 0.043) * 0.6;
+    }
+    posPlaine.setY(i, y);
+    cc.setHex(teinte(couleurRegolithe(x, z, 0.5), ombre));
+    coulPlaine.push(cc.r, cc.g, cc.b);
+  }
+  formePlaine.setAttribute('color', new THREE.Float32BufferAttribute(coulPlaine, 3));
+  formePlaine.computeVertexNormals();
+  const plaine = new THREE.Mesh(formePlaine, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true }));
   plaine.receiveShadow = true;
   racine.add(plaine);
 
@@ -216,9 +284,10 @@ export function construireMonde(carte: Carte): Monde {
   };
 
   const cx = HUB.cx, cz = HUB.cy;
-  // Socle d'arrivée au centre (on y apparaît) ; la petite lune holographique flotte au-dessus
-  const holo = M.hologramme();
-  poser(holo.groupe, cx, cz, 0, SOL - 0.15);
+  // Statue du logo de la base au centre ; socle d'arrivée juste devant (on y apparaît)
+  const statue = M.statueSelene();
+  poser(statue.groupe, cx, cz, 1.0);
+  poser(M.socleArrivee(), cx, cz + DEPART_HUB, 0, SOL - 0.08);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
     poser(M.jardiniere(i + 1), cx + Math.cos(a) * 5.75, cz + Math.sin(a) * 5.75, 0.5);
@@ -278,8 +347,8 @@ export function construireMonde(carte: Carte): Monde {
     d.rotation.y = -a - Math.PI / 2;
   });
   const robots: Monde['robots'] = [
-    { objet: poser(M.robotNettoyeur(), cx, cz), rayon: 7.6, vitesse: 0.35, phase: 0 },
-    { objet: poser(M.robotNettoyeur(), cx, cz), rayon: 11.2, vitesse: -0.22, phase: 2 },
+    { objet: poser(M.robotNettoyeur(), cx, cz), rayon: 8.6, vitesse: 0.35, phase: 0 },
+    { objet: poser(M.robotNettoyeur(), cx, cz), rayon: 10.8, vitesse: -0.22, phase: 2 },
   ];
 
   // Extérieur : champs solaires, antennes, rover, ancien atterrisseur près du drapeau
@@ -352,5 +421,5 @@ export function construireMonde(carte: Carte): Monde {
   terre.position.copy(new THREE.Vector3(-0.35, -0.62, -1).normalize().multiplyScalar(300));
   ciel.add(terre);
 
-  return { racine, ciel, terre, portes, coupoles, obstacles, astreHolo: holo.astre, robots, fondCratere: fond };
+  return { racine, ciel, terre, portes, coupoles, obstacles, astreHolo: statue.orbite, robots, fondCratere: fond };
 }

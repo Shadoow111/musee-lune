@@ -1,0 +1,13 @@
+{
+  "cafe-1": [
+    { "qui": "Système", "texte": "Machine Litha Espresso. Seule machine de la base encore sous garantie." },
+    { "qui": "Système", "texte": "Préparation d’un café lunaire. Faible gravité : la mousse tient plus longtemps.", "action": "cafe" },
+    { "qui": "Système", "texte": "Effet constaté : le visiteur marche plus vite. Le musée décline toute responsabilité." }
+  ],
+  "cafe-encore": [
+    { "qui": "Système", "texte": "Encore un café. Le musée note que vous ne clignez plus des yeux.", "action": "cafe" }
+  ],
+  "inspecteur": [
+    { "qui": "Système", "texte": "Un robot en imperméable vous fixe derrière son bureau. Il tapote un dossier vide." }
+  ]
+}
