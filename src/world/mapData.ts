@@ -27,7 +27,7 @@ export const DOMES: Dome[] = [
 ];
 
 export const LARGEUR_COULOIR = 1.6; // demi-largeur : environ 3 tuiles de passage
-export const GOUFFRE = { debut: 4, fin: 7.5 }; // distance depuis le bord du hub, le long du couloir
+export const CRATERE_METEORITE = { distance: 6, rayon: 3 }; // distance depuis le bord du hub (le long du couloir) et rayon moyen
 
 // Décors extérieurs repris du schéma (cratères, drapeau)
 export const CRATERES: { x: number; y: number; taille: number }[] = [

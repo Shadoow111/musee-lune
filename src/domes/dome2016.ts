@@ -1,46 +1,28 @@
-// Dôme 2016 : la fusée réutilisable. On y obtient le propulseur dorsal (touche F),
-// qui fait aller plus vite et permet de survoler le gouffre du couloir de 2026.
+// Dôme 2016 : la fusée réutilisable. À côté, une mini-fusée qu'on chevauche (F) pour franchir le cratère.
 
 import * as M from '../world/models';
 import { hex } from '../engine/voxel';
-import { clavier } from '../engine/Input';
 import { PAL } from '../world/palette';
-import { progression } from '../systems/Progress';
-import { ui } from '../ui/Interface';
+import { domeParId } from '../world/MapBuilder';
 import { exposer, decorer } from './commun';
 import type { Jeu } from './Jeu';
 
 export function installer(jeu: Jeu) {
-  decorer(jeu, '2016', M.plateforme(), 0, -0.5);
+  decorer(jeu, '2016', M.plateforme(), 0, -1);
   exposer(jeu, {
-    dome: '2016', objet: M.fusee(), dz: -0.5, obstacle: 1.3, rayon: 2.8,
+    dome: '2016', objet: M.fusee(), dz: -1, obstacle: 1.3, rayon: 2.8,
     flag: 'fusee', dialogue: 'fusee', revoir: 'fusee-revoir',
     texte: 'Examiner la fusée', texteRevoir: 'Revoir la fusée',
   });
-  for (const [dx, dz] of [[-5, 2], [5, 2], [-4, -4], [4, -4]]) decorer(jeu, '2016', M.lampadaire(), dx, dz, 0.2);
+  // Ambiance aire de lancement : tour en treillis, réservoirs, caisses
+  decorer(jeu, '2016', M.tour(), -5.5, -1.5, 0.5);
+  decorer(jeu, '2016', M.reservoir(), 5, -3, 0.5);
+  decorer(jeu, '2016', M.reservoir(), 6, -0.5, 0.5);
+  decorer(jeu, '2016', M.caisse(hex(PAL.orange)), -5, 3.5, 0.4, 0.3);
+  decorer(jeu, '2016', M.caisse(hex(PAL.cyan)), -4.2, 4.6, 0.4, -0.2);
+  decorer(jeu, '2016', M.caisse(hex(PAL.orange)), 5.2, 3.8, 0.4, 0.7);
 
-  const donner = () => {
-    jeu.joueur.aLePropulseur = true;
-    jeu.majCommandes();
-  };
-  if (progression.a('fusee')) donner();
-  jeu.action('flag', (f) => {
-    if (f === 'fusee') donner();
-  }); // complète l'action générique « flag »
-
-  // Touche F : allumer / éteindre le propulseur
-  const flammes = [hex(PAL.orange), hex(PAL.jaune), hex(PAL.cyan)];
-  let prochaineFlamme = 0;
-  jeu.chaqueImage((dt) => {
-    const j = jeu.joueur;
-    if (jeu.libre && progression.a('fusee') && clavier.pressee('KeyF')) {
-      if (j.propulseurActif && jeu.surGouffre(j.x, j.z)) ui.afficherMessage('Impossible de couper le propulseur au-dessus du vide !');
-      else j.basculerPropulseur(!j.propulseurActif);
-    }
-    if (j.propulseurActif && (prochaineFlamme -= dt) <= 0) {
-      prochaineFlamme = 0.05;
-      const p = j.tuyeres();
-      jeu.etincelles(p.x, p.y, p.z, flammes, 2, -1.5);
-    }
-  });
+  // La mini-fusée de démonstration, garée au sud de la plateforme
+  const d = domeParId('2016');
+  jeu.garerMiniFusee(d.cx + 2.5, d.cy + 3, -0.6);
 }

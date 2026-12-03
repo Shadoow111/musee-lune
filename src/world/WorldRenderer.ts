@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { Ecrivain, MAT, hex, teinte } from '../engine/voxel';
 import { rng } from '../engine/rng';
+import { sansCourbure } from '../engine/courbure';
 import { Nature, TOUS_LES_DOMES, type Carte } from './MapBuilder';
-import { CRATERES, DRAPEAU, HUB } from './mapData';
-import { ACCENT_ZONE, PAL } from './palette';
+import { CRATERES, DOMES, DRAPEAU, HUB } from './mapData';
+import { ACCENT_ZONE, AMBIANCE, PAL } from './palette';
 import * as M from './models';
 
 export const HAUTEUR = {
@@ -24,10 +25,13 @@ export interface Obstacle { x: number; z: number; r: number }
 
 export interface Monde {
   racine: THREE.Group;
+  ciel: THREE.Group; // étoiles et Terre : suivent la caméra
+  terre: THREE.Object3D;
   portes: Record<string, THREE.Group>;
   coupoles: { id: string; verre: THREE.MeshStandardMaterial; aretes: THREE.LineBasicMaterial }[];
   obstacles: Obstacle[];
   astreHolo: THREE.Group;
+  fondCratere: THREE.Vector3; // position de la météorite (pour les braises)
 }
 
 const REGOLITHE = PAL.regolithe.map(hex);
@@ -36,21 +40,29 @@ export function construireMonde(carte: Carte): Monde {
   const racine = new THREE.Group();
   const obstacles: Obstacle[] = [];
   const alea = rng(42);
+  const cr = carte.cratere;
+  /** Position relative au cratère : 0 au centre, 1 sur le bord (bord irrégulier). */
+  const uCratere = (x: number, y: number) => {
+    const dx = x + 0.5 - cr.x, dz = y + 0.5 - cr.z;
+    return Math.hypot(dx, dz) / cr.rayonEn(Math.atan2(dz, dx));
+  };
 
-  // ---- Hauteurs et couleurs de chaque case (cratères compris)
+  // ---- Hauteurs et couleurs de chaque case
   const h = carte.nature.map((ligne) => ligne.map((n) => HAUTEUR[n]));
   const coul = carte.nature.map((ligne, y) =>
     ligne.map((n, x) => {
       const pair = (x + y) % 2 === 0;
       switch (n) {
         case Nature.Vide: return REGOLITHE[Math.floor(alea() * 4)];
-        case Nature.Sol: return carte.zone[y][x] === 'hub' ? (pair ? 0x9da1a9 : 0xa5a9b0) : pair ? 0x8f939b : 0x969aa2;
+        case Nature.Sol: return AMBIANCE[carte.zone[y][x]!].sol[pair ? 0 : 1];
         case Nature.Couloir: case Nature.Porte: return pair ? 0x767a82 : 0x70747b;
         case Nature.Mur: return 0x7c8792;
-        case Nature.Gouffre: return 0x1a1a20;
+        case Nature.Gouffre: return 0x2a2420;
       }
     }),
   );
+
+  // Cratères décoratifs de la plaine
   for (const c of CRATERES) {
     for (let y = c.y - c.taille - 1; y <= c.y + c.taille + 1; y++) {
       for (let x = c.x - c.taille - 1; x <= c.x + c.taille + 1; x++) {
@@ -58,6 +70,24 @@ export function construireMonde(carte: Carte): Monde {
         const d = Math.hypot(x - c.x, y - c.y);
         if (d < c.taille) { h[y][x] = -0.18; coul[y][x] = 0x5c5c62; }
         else if (d < c.taille + 1) { h[y][x] = 0.12; coul[y][x] = 0x8a8a91; }
+      }
+    }
+  }
+
+  // Le cratère de météorite : une cuvette irrégulière, plus sombre et plus chaude vers le fond,
+  // entourée d'un bourrelet d'éjectas sur le régolithe.
+  let fondY = 0;
+  for (let y = 0; y < carte.hauteur; y++) {
+    for (let x = 0; x < carte.largeur; x++) {
+      const u = uCratere(x, y);
+      if (carte.nature[y][x] === Nature.Gouffre) {
+        const prof = 0.35 + 3.1 * Math.pow(Math.max(0, 1 - u), 0.55) + alea() * 0.25;
+        h[y][x] = -prof;
+        fondY = Math.min(fondY, -prof);
+        coul[y][x] = u < 0.3 ? 0x4a2418 : u < 0.6 ? teinte(0x3a322c, -alea() * 0.2) : teinte(0x5e5650, -alea() * 0.2);
+      } else if (carte.nature[y][x] === Nature.Vide && u < 1.7) {
+        h[y][x] = 0.1 + (1.7 - u) * 0.35 + alea() * 0.12;
+        coul[y][x] = teinte(0x8a8580, -alea() * 0.15);
       }
     }
   }
@@ -88,27 +118,34 @@ export function construireMonde(carte: Carte): Monde {
   sol.receiveShadow = true;
   racine.add(sol);
 
-  // Plaine lunaire au-delà de la carte (estompée par le brouillard)
-  const plaine = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshStandardMaterial({ color: 0x6f6f75, roughness: 1 }));
+  // Plaine lunaire au-delà de la carte (subdivisée pour bien suivre la courbure)
+  const plaine = new THREE.Mesh(new THREE.PlaneGeometry(800, 800, 100, 100), new THREE.MeshStandardMaterial({ color: 0x6f6f75, roughness: 1 }));
   plaine.rotation.x = -Math.PI / 2;
   plaine.position.set(carte.largeur / 2, -0.01, carte.hauteur / 2);
   plaine.receiveShadow = true;
   racine.add(plaine);
 
-  // ---- Parois de verre, rambarde métallique et lumières colorées au sol
+  // ---- Parois de verre (soufflées près du cratère), rambarde, lumières et motifs au sol
   const verre = new Ecrivain(), metal = new Ecrivain(), lumieres = new Ecrivain();
   const estMur = (x: number, y: number) => carte.nature[y]?.[x] === Nature.Mur;
   for (let y = 0; y < carte.hauteur; y++) {
     for (let x = 0; x < carte.largeur; x++) {
       if (estMur(x, y)) {
-        // faces : +X, -X, +Y, -Y, +Z, -Z ; on retire celles collées à une autre paroi
+        if (uCratere(x, y) < 1.9) continue; // paroi soufflée par l'impact
         const faces = (estMur(x + 1, y) ? 0 : 1) | (estMur(x - 1, y) ? 0 : 2) | 4 | (estMur(x, y + 1) ? 0 : 16) | (estMur(x, y - 1) ? 0 : 32);
         verre.pave(x, HAUTEUR[Nature.Mur], y, 1, HAUT_MUR - HAUTEUR[Nature.Mur], 1, 0xcfe8ff, faces & ~4);
         metal.pave(x, HAUT_MUR, y, 1, 0.08, 1, 0x8792a0, faces);
-      } else if (carte.bord[y][x]) {
-        const z = carte.zone[y][x]!;
-        lumieres.pave(x + 0.32, SOL, y + 0.32, 0.36, 0.05, 0.36, hex(ACCENT_ZONE[z]), 0b110111);
+        continue;
       }
+      if (carte.nature[y][x] !== Nature.Sol) continue;
+      const zone = carte.zone[y][x]!;
+      const accent = hex(ACCENT_ZONE[zone]);
+      if (carte.bord[y][x]) lumieres.pave(x + 0.32, SOL, y + 0.32, 0.36, 0.05, 0.36, accent, 0b110111);
+      // Motifs propres à chaque dôme
+      else if (zone === '2026' && (x * 7 + y * 13) % 5 === 0) lumieres.pave(x, SOL, y + 0.46, 1, 0.02, 0.08, accent, 0b110111); // pistes de circuit
+      else if (zone === '2026' && (x * 11 + y * 3) % 7 === 0) lumieres.pave(x + 0.46, SOL, y, 0.08, 0.02, 1, teinte(accent, -0.3), 0b110111);
+      else if (zone === '2046' && (x * 5 + y * 9) % 6 === 0) lumieres.pave(x + 0.45, SOL, y + 0.45, 0.1, 0.02, 0.1, 0xe6d9ff, 0b110111); // poussière d'étoiles
+      else if (zone === '2036' && (x + y) % 4 === 0) lumieres.pave(x, SOL, y + 0.97, 1, 0.01, 0.03, teinte(accent, -0.35), 0b110111); // quadrillage de labo
     }
   }
   const mVerre = new THREE.Mesh(verre.geometrie(), MAT.verre);
@@ -136,7 +173,7 @@ export function construireMonde(carte: Carte): Monde {
     racine.add(g);
   }
 
-  // ---- Coupoles de verre et années au sol
+  // ---- Coupoles de verre, années au sol et lumière d'ambiance de chaque dôme
   const coupoles: Monde['coupoles'] = [];
   for (const d of TOUS_LES_DOMES) {
     const forme = new THREE.SphereGeometry(d.r + 0.8, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -150,6 +187,11 @@ export function construireMonde(carte: Carte): Monde {
     racine.add(coupole);
     coupoles.push({ id: d.id, verre: verreMat, aretes: aretesMat });
 
+    const amb = AMBIANCE[d.id];
+    const lampe = new THREE.PointLight(amb.lumiere, amb.intensite, d.r * 1.8, 1.3);
+    lampe.position.set(d.cx, 4, d.cy);
+    racine.add(lampe);
+
     if (d.id !== 'hub') {
       const annee = M.texteAuSol(d.id === 'final' ? '???' : d.id, hex(ACCENT_ZONE[d.id]));
       annee.position.set(d.cx, SOL + 0.01, d.cy - d.r + 2.2);
@@ -157,7 +199,7 @@ export function construireMonde(carte: Carte): Monde {
     }
   }
 
-  // ---- Décors
+  // ---- Décors du hub
   const poser = (g: THREE.Object3D, x: number, z: number, r = 0, y = SOL) => {
     g.position.set(x, y, z);
     racine.add(g);
@@ -166,26 +208,32 @@ export function construireMonde(carte: Carte): Monde {
   };
 
   const cx = HUB.cx, cz = HUB.cy;
+  // Socle d'arrivée au centre (on y apparaît) ; la petite lune holographique flotte au-dessus
   const holo = M.hologramme();
-  poser(holo.groupe, cx, cz, 0.8);
+  poser(holo.groupe, cx, cz, 0, SOL - 0.15);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
     poser(M.jardiniere(i + 1), cx + Math.cos(a) * 5.75, cz + Math.sin(a) * 5.75, 0.5);
   }
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const b = poser(M.banc(), cx + Math.cos(a) * 3.3, cz + Math.sin(a) * 3.3, 0.55);
+    const b = poser(M.banc(), cx + Math.cos(a) * 3.6, cz + Math.sin(a) * 3.6, 0.55);
     b.rotation.y = -a + Math.PI / 2;
   }
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     poser(M.lampadaire(), cx + Math.cos(a) * 9.4, cz + Math.sin(a) * 9.4, 0.2);
   }
-  poser(M.borne(), cx - 1.9, cz - 4.4, 0.4);
+  poser(M.borne(), cx - 1.9, cz - 7.4, 0.4);
+  // Un panneau à l'entrée de chaque couloir
+  for (const d of DOMES.filter((dd) => dd.couloir)) {
+    const l = Math.hypot(d.cx - cx, d.cy - cz), ux = (d.cx - cx) / l, uz = (d.cy - cz) / l;
+    poser(M.panneau(d.id, hex(ACCENT_ZONE[d.id])), cx + ux * (HUB.r - 2.2) - uz * 2.2, cz + uz * (HUB.r - 2.2) + ux * 2.2, 0.2);
+  }
 
   poser(M.drapeau(), DRAPEAU.x + 0.5, DRAPEAU.y + 0.5, 0, 0);
   const modelesRochers = Array.from({ length: 6 }, (_, i) => M.rocher(i + 10));
-  for (let i = 0; i < 80; i++) {
+  for (let i = 0; i < 110; i++) {
     const tx = Math.floor(alea() * carte.largeur), ty = Math.floor(alea() * carte.hauteur);
     let libre = true;
     for (let dy = -2; dy <= 2 && libre; dy++) for (let dx = -2; dx <= 2; dx++) if (carte.nature[ty + dy]?.[tx + dx] !== Nature.Vide) libre = false;
@@ -195,5 +243,42 @@ export function construireMonde(carte: Carte): Monde {
     poser(r, tx + alea(), ty + alea(), 0, h[ty][tx]);
   }
 
-  return { racine, portes, coupoles, obstacles, astreHolo: holo.astre };
+  // ---- Le cratère : météorite au fond, débris et éclats de verre autour
+  const fond = new THREE.Vector3(cr.x, fondY + 0.15, cr.z);
+  const caillou = M.meteorite();
+  caillou.position.copy(fond);
+  racine.add(caillou);
+  const braise = new THREE.PointLight(0xff6a2a, 25, 7, 1.5);
+  braise.position.set(cr.x, fondY + 1.2, cr.z);
+  racine.add(braise);
+  for (let i = 0; i < 26; i++) {
+    const a = alea() * Math.PI * 2, u = 1.05 + alea() * 0.7;
+    const x = cr.x + Math.cos(a) * cr.rayonEn(a) * u, z = cr.z + Math.sin(a) * cr.rayonEn(a) * u;
+    const tx = Math.floor(x), ty = Math.floor(z);
+    const n = carte.nature[ty]?.[tx];
+    if (n === undefined || n === Nature.Gouffre) continue;
+    const obj = n === Nature.Mur || (n === Nature.Couloir && i % 3 === 0) ? M.eclatsVerre(i) : M.debris(i);
+    obj.rotation.y = alea() * Math.PI * 2;
+    poser(obj, x, z, 0, h[ty][tx] + (n === Nature.Mur ? -0.2 : 0));
+  }
+
+  // ---- Le ciel : étoiles et Terre (hors courbure, ils suivent la caméra)
+  const ciel = new THREE.Group();
+  const etoiles = new THREE.BufferGeometry();
+  const pos: number[] = [];
+  for (let i = 0; i < 2500; i++) {
+    const v = new THREE.Vector3(alea() * 2 - 1, alea() * 2 - 1, alea() * 2 - 1).normalize().multiplyScalar(450);
+    pos.push(v.x, v.y, v.z);
+  }
+  etoiles.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  ciel.add(new THREE.Points(etoiles, sansCourbure(new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false }))));
+  const terre = M.terre();
+  terre.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.material = sansCourbure(new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+  });
+  terre.scale.setScalar(2.4);
+  terre.position.copy(new THREE.Vector3(-0.35, -0.62, -1).normalize().multiplyScalar(300));
+  ciel.add(terre);
+
+  return { racine, ciel, terre, portes, coupoles, obstacles, astreHolo: holo.astre, fondCratere: fond };
 }

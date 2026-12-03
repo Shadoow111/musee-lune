@@ -1,14 +1,17 @@
 {
   "porte-2016": [
-    { "qui": "Système", "texte": "Porte verrouillée. Accès au dôme 2016 refusé. Commande à distance requise." }
+    { "qui": "Système", "texte": "Porte verrouillée. Commande à distance requise. La porte ne négocie pas." }
   ],
   "porte-2036": [
-    { "qui": "Système", "texte": "Porte doublement blindée. Accès au dôme 2036 refusé. Empreinte digitale d’un membre du personnel requise." }
+    { "qui": "Système", "texte": "Porte doublement blindée. Empreinte d’un membre du personnel requise." },
+    { "qui": "Système", "texte": "Le personnel est parti en 2046." }
   ],
   "porte-2046": [
-    { "qui": "Système", "texte": "Porte à code. Accès au dôme 2046 refusé. Saisissez le mot de passe." }
+    { "qui": "Système", "texte": "Porte à code. Le mot de passe a été changé en 2046 et noté nulle part." }
   ],
   "gouffre-2026": [
-    { "qui": "Système", "texte": "Le sol du couloir s’est effondré. Le gouffre est bien trop large pour sauter." }
+    { "qui": "Système", "texte": "Une météorite a traversé le couloir. Sans passer par la porte, évidemment." },
+    { "qui": "Système", "texte": "Au fond du cratère, elle rougeoie encore. Elle a l’air contente d’elle." },
+    { "qui": "Système", "texte": "Il faudrait quelque chose qui vole." }
   ]
 }

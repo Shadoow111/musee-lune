@@ -1,14 +1,17 @@
 {
   "fusee": [
-    { "qui": "Système", "texte": "Une fusée blanche se dresse sur sa plateforme d’atterrissage, pieds déployés." },
-    { "qui": "Anthica", "texte": "Objet : premier étage de fusée réutilisable, inspiré du lanceur Falcon 9 de l’entreprise SpaceX." },
-    { "qui": "Anthica", "texte": "Fin 2015, un premier étage revient pour la première fois se poser à la verticale après un lancement vers l’orbite. En 2016, d’autres atterrissages réussissent, dont le premier sur une barge en pleine mer." },
-    { "qui": "Anthica", "texte": "Fonction : au lieu de perdre le premier étage à chaque lancement, on le récupère et on le réutilise. Le coût d’un accès à l’espace baisse fortement." },
-    { "qui": "Anthica", "texte": "Impact : une nouvelle course à l’espace commence, menée aussi par des entreprises privées. Constellations de satellites et projets de bases lunaires deviennent réalistes." },
-    { "qui": "Anthica", "texte": "Module disponible sur l’exposition : propulseur dorsal à poussée contrôlée. Transfert de l’équipement au visiteur.", "action": "flag:fusee" },
-    { "qui": "Système", "texte": "Propulseur obtenu. Appuie sur F pour l’activer : tu avances plus vite et tu peux survoler le vide.", "action": "objectif:Franchir le gouffre du couloir de l’est avec le propulseur (F), puis explorer le dôme 2026." }
+    { "qui": "Système", "texte": "Une fusée. Elle est partie, puis elle est revenue. C’est déjà plus que la plupart des choses." },
+    { "qui": "Anthica", "texte": "Objet exposé : premier étage réutilisable, inspiré du Falcon 9 de SpaceX." },
+    { "qui": "Anthica", "texte": "Fin 2015, il redescend et se pose debout. En 2016, il réussit sur une barge en pleine mer." },
+    { "qui": "Anthica", "texte": "Avant, on jetait ce premier étage après chaque lancement. Les budgets aussi partaient en fumée." },
+    { "qui": "Anthica", "texte": "Une mini-fusée de démonstration est garée à côté. Dernier contrôle technique : 2046. Résultat : probablement bon.", "action": "flag:fusee" },
+    { "qui": "Système", "texte": "Mini-fusée disponible. Approche-toi et appuie sur F pour monter dessus.", "action": "objectif:Franchir le cratère du couloir est en mini-fusée, puis visiter le dôme 2026." }
   ],
   "fusee-revoir": [
-    { "qui": "Anthica", "texte": "Premier étage réutilisable. Atterrissages verticaux réussis en 2015 et 2016. Propulseur dorsal : déjà transféré au visiteur." }
+    { "qui": "Anthica", "texte": "Premier étage réutilisable. Il a atterri. Il recommencera. Il est comme ça." }
+  ],
+  "mini-fusee": [
+    { "qui": "Système", "texte": "Commandes de vol : Z pour accélérer, S pour freiner, Q et D pour tourner, Espace pour le turbo, F pour descendre." },
+    { "qui": "Système", "texte": "La ceinture de sécurité est en option. L’option n’a jamais été livrée." }
   ]
 }

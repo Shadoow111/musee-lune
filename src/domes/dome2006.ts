@@ -7,6 +7,7 @@ import { domeParId } from '../world/MapBuilder';
 import { SOL } from '../world/WorldRenderer';
 import { ACCENT_ZONE, PAL } from '../world/palette';
 import { progression } from '../systems/Progress';
+import { decorer } from './commun';
 import type { Jeu } from './Jeu';
 
 export function installer(jeu: Jeu) {
@@ -15,6 +16,14 @@ export function installer(jeu: Jeu) {
   vit.position.set(d.cx, SOL, d.cy);
   jeu.racine.add(vit);
   jeu.ajouterObstacle(d.cx, d.cy, 0.6);
+
+  // Ambiance années 2000 : téléviseurs cathodiques, ordinateur portable, poufs
+  decorer(jeu, '2006', M.televiseur(1), -4.5, -3, 0.6, 0.5);
+  decorer(jeu, '2006', M.televiseur(2), 4.5, -3, 0.6, -0.5);
+  decorer(jeu, '2006', M.portable(), -4.5, 2.5, 0.6, 0.8);
+  decorer(jeu, '2006', M.pouf(hex(PAL.orange)), 3.5, 3, 0.4);
+  decorer(jeu, '2006', M.pouf(hex(PAL.magenta)), 4.8, 1.8, 0.4);
+  decorer(jeu, '2006', M.pouf(hex(PAL.cyan)), 2.2, 4.3, 0.4);
 
   const tel = M.telephone();
   tel.groupe.position.set(d.cx, SOL + 0.7, d.cy);

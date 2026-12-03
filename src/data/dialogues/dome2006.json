@@ -1,16 +1,16 @@
 {
   "telephone": [
-    { "qui": "Système", "texte": "Le téléphone exposé dans la vitrine sonne. Son écran s’allume en bleu." },
-    { "qui": "Anthica", "texte": "Connexion établie. Ici Anthica, interface de gestion du musée." },
-    { "qui": "Anthica", "texte": "Visiteur détecté dans le dôme 2006. Lecture de la notice de l’objet exposé." },
-    { "qui": "Anthica", "texte": "Objet : le smartphone à écran tactile. Son modèle le plus célèbre, l’iPhone, a été conçu en 2006 et présenté au public en janvier 2007." },
-    { "qui": "Anthica", "texte": "Fonction : téléphoner, mais aussi naviguer sur Internet, prendre des photos et installer des applications, avec un grand écran et presque aucun bouton." },
-    { "qui": "Anthica", "texte": "Impact : Internet tient désormais dans une poche. Les années qui suivent sont celles du tout-connecté, des réseaux sociaux et des applications." },
-    { "qui": "Anthica", "texte": "Analyse de la base. Porte du dôme 2016 : verrouillée. Lancement de la procédure de déverrouillage à distance.", "action": "porte:2016" },
-    { "qui": "Anthica", "texte": "Porte du dôme 2016 : ouverte. Fin de la transmission.", "action": "flag:telephone" },
-    { "qui": "Système", "texte": "Nouvel objectif : explorer le dôme 2016, au nord-est du hub.", "action": "objectif:Explorer le dôme 2016 (au nord-est du hub)." }
+    { "qui": "Système", "texte": "Le téléphone vibre si fort que sa vitrine tremble avec lui." },
+    { "qui": "Anthica", "texte": "Connexion établie. Ici Anthica, interface du musée." },
+    { "qui": "Anthica", "texte": "Visiteur détecté. Nombre de visiteurs depuis 2046 : un." },
+    { "qui": "Anthica", "texte": "Objet exposé : le smartphone tactile. L’iPhone, conçu en 2006, présenté en janvier 2007." },
+    { "qui": "Anthica", "texte": "Un grand écran, presque plus de boutons. Internet, photos et applications tiennent dans une poche." },
+    { "qui": "Anthica", "texte": "Conséquence observée : l’Humanité regarde vers le bas. Elle finira par relever la tête." },
+    { "qui": "Anthica", "texte": "Ouverture à distance de la porte du dôme 2016.", "action": "porte:2016" },
+    { "qui": "Anthica", "texte": "Porte ouverte. Rappel : il est interdit de courir dans le musée. Le musée est vide. Le musée ne verra rien.", "action": "flag:telephone" },
+    { "qui": "Système", "texte": "Nouvel objectif : le dôme 2016, au nord-est.", "action": "objectif:Visiter le dôme 2016 (au nord-est du hub)." }
   ],
   "telephone-veille": [
-    { "qui": "Anthica", "texte": "Interface Anthica en veille. Porte du dôme 2016 : ouverte. Destination suggérée : dôme 2016." }
+    { "qui": "Anthica", "texte": "Interface en veille. Pour toute réclamation, merci de patienter jusqu’en 2046." }
   ]
 }

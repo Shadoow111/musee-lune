@@ -3,6 +3,7 @@
 import './ui.css';
 import type { Replique } from '../systems/DialogueManager';
 import { progression } from '../systems/Progress';
+import { PORTRAITS, type Portrait } from './portraits';
 
 const VITESSE_TEXTE = 28; // ms par caractère
 
@@ -13,6 +14,7 @@ class Interface {
   private boite = document.createElement('div');
   private nom = document.createElement('div');
   private texte = document.createElement('p');
+  private portrait = document.createElement('img');
   private commandes = document.createElement('div');
   private message = document.createElement('div');
   private calculEl = document.createElement('div');
@@ -40,10 +42,12 @@ class Interface {
     this.boite.setAttribute('aria-live', 'polite');
     this.nom.className = 'nom';
     this.texte.style.margin = '0';
+    this.portrait.className = 'portrait';
+    this.portrait.alt = '';
     const suite = document.createElement('span');
     suite.className = 'suite';
     suite.textContent = '▼ E';
-    this.boite.append(this.nom, this.texte, suite);
+    this.boite.append(this.portrait, this.nom, this.texte, suite);
 
     this.racine.append(this.objectif, this.commandes, this.invite, this.message, this.calculEl, this.boite);
     document.body.append(this.racine);
@@ -64,8 +68,8 @@ class Interface {
   }
 
   /** Liste des commandes affichée en haut à droite (s'enrichit avec les équipements). */
-  majCommandes(extra: string[]) {
-    this.commandes.innerHTML = ['ZQSD / flèches : se déplacer', 'E : interagir', ...extra].join('<br>');
+  majCommandes(extra: string[], remplacer = false) {
+    this.commandes.innerHTML = (remplacer ? extra : ['ZQSD / flèches : se déplacer', 'E : interagir', ...extra]).join('<br>');
   }
 
   /** Court message en bas de l'écran (refus de téléportation, etc.). */
@@ -101,9 +105,9 @@ class Interface {
     });
   }
 
-  montrerInvite(texte: string | null) {
+  montrerInvite(texte: string | null, touche = 'E') {
     this.invite.hidden = !texte || this.enDialogue;
-    if (texte) this.invite.innerHTML = `<kbd>E</kbd>${texte}`;
+    if (texte) this.invite.innerHTML = `<kbd>${touche}</kbd>${texte}`;
   }
 
   /**
@@ -117,6 +121,8 @@ class Interface {
     for (const r of repliques) {
       this.boite.classList.toggle('anthica', r.qui === 'Anthica');
       this.nom.textContent = r.qui;
+      const p: Portrait = r.qui === 'Système' ? 'systeme' : (r.humeur ?? (progression.a('ia') ? 'neutre' : 'signal'));
+      this.portrait.src = PORTRAITS[p];
       await this.ecrire(r.texte);
       if (r.action) {
         // La boîte s'efface pendant l'action (ex. : la caméra montre la porte qui s'ouvre).

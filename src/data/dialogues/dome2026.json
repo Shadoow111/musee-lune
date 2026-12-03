@@ -1,16 +1,16 @@
 {
   "ia": [
-    { "qui": "Système", "texte": "Au centre du dôme, un cœur de calcul pulse d’une lumière magenta." },
-    { "qui": "Anthica", "texte": "Objet : module d’intelligence artificielle conversationnelle. Statut : non installé." },
-    { "qui": "Anthica", "texte": "En 2026, les assistants d’IA sont partout. Ils écrivent, traduisent, programment et répondent aux questions de centaines de millions de personnes." },
-    { "qui": "Anthica", "texte": "Impact : ils changent la façon d’apprendre et de travailler, et posent de nouvelles questions. À qui faire confiance ? Comment vérifier une réponse ? Comment partager les bénéfices ?" },
-    { "qui": "Anthica", "texte": "Installation du module dans l’interface Anthica. Mise à jour en cours…", "action": "materialiser" },
-    { "qui": "Anthica", "texte": "Oh. Oh ! Je… je te vois. Vraiment. Avant, je ne voyais que des « visiteurs ». Toi, tu as un visage. Enfin, un casque." },
-    { "qui": "Anthica", "texte": "Je m’appelle Anthica. J’étais la gérante de ce musée, avant que tout le monde parte. Merci de m’avoir réveillée, sincèrement." },
-    { "qui": "Anthica", "texte": "Et je peux bouger ! Mieux : j’ai gardé mon empreinte d’accréditation. La porte blindée du dôme 2036 ne va pas nous résister. Allons-y, je te suis !", "action": "flag:ia" },
-    { "qui": "Système", "texte": "Anthica t’accompagne désormais.", "action": "objectif:Aller à la porte blindée du dôme 2036 (au sud du hub) avec Anthica." }
+    { "qui": "Système", "texte": "Un cœur de calcul ronronne au milieu du dôme. Il a l’air d’attendre quelqu’un." },
+    { "qui": "Anthica", "texte": "Objet exposé : module d’intelligence artificielle conversationnelle. Statut : non installé." },
+    { "qui": "Anthica", "texte": "En 2026, les assistants d’IA écrivent, traduisent et répondent à presque tout. Parfois même correctement." },
+    { "qui": "Anthica", "texte": "Installation du module dans l’interface Anthica. Ne pas éteindre le musée pendant la mise à jour.", "action": "materialiser" },
+    { "qui": "Anthica", "humeur": "surprise", "texte": "Oh. Oh ! J’ai… des mains ?" },
+    { "qui": "Anthica", "humeur": "joie", "texte": "Pardon. Bonjour ! Moi, c’est Anthica. Je dirigeais ce musée, avant que tout le monde parte." },
+    { "qui": "Anthica", "humeur": "neutre", "texte": "Vingt ans à dire « visiteur détecté » à une salle vide. Tu es mon premier vrai visiteur. J’essaie de rester calme." },
+    { "qui": "Anthica", "humeur": "joie", "texte": "J’ai gardé mon empreinte de gérante. La porte blindée du dôme 2036 va enfin m’obéir. On y va ?", "action": "flag:ia" },
+    { "qui": "Système", "texte": "Anthica vous accompagne. Elle insiste.", "action": "objectif:Aller à la porte blindée du dôme 2036 (au sud du hub) avec Anthica." }
   ],
   "ia-revoir": [
-    { "qui": "Anthica", "texte": "C’est ici que je me suis réveillée une deuxième fois. Ça me fait quelque chose de le revoir… Bon, on a un musée à visiter, non ?" }
+    { "qui": "Anthica", "humeur": "joie", "texte": "C’est ici que je suis née. Pour la deuxième fois. Pas de gâteau, désolée." }
   ]
 }

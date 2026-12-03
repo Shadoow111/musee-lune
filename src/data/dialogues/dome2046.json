@@ -1,19 +1,18 @@
 {
   "porte-2046-calcul": [
-    { "qui": "Anthica", "texte": "Une porte à code ! Vas-y, active la puce quantique." },
+    { "qui": "Anthica", "texte": "Une porte à code. Laisse réfléchir la puce." },
     { "qui": "Système", "texte": "Calcul quantique en cours…", "action": "calcul:SELENE-2046" },
-    { "qui": "Anthica", "texte": "« SELENE-2046 »… Le nom de la base, évidemment. Et moi qui l’avais oublié !", "action": "porte:2046" },
-    { "qui": "Anthica", "texte": "C’est ouvert ! Le dernier dôme de la collection nous attend.", "action": "objectif:Explorer le dôme 2046." }
+    { "qui": "Anthica", "humeur": "surprise", "texte": "« SELENE-2046 ». Le nom de la base et l’année. On était très forts en sécurité, en 2046.", "action": "porte:2046" },
+    { "qui": "Anthica", "texte": "Dernier dôme de la collection. Après, je ne sais pas. On ne m’a jamais dit.", "action": "objectif:Visiter le dôme 2046." }
   ],
   "teleporteur": [
-    { "qui": "Système", "texte": "Sur un socle violet flotte un casque entouré d’anneaux de lumière." },
-    { "qui": "Anthica", "texte": "Le casque téléporteur. Encore un souvenir du futur : 2046." },
-    { "qui": "Anthica", "texte": "Il transforme ta position en information et la recompose un peu plus loin, en une fraction de seconde. Les secours, l’exploration, les trajets du quotidien : tout a changé." },
-    { "qui": "Anthica", "texte": "Sa portée est courte, et il refuse de te déposer dans un mur ou derrière une porte fermée. Heureusement, d’ailleurs." },
-    { "qui": "Anthica", "texte": "Tu vois le dôme isolé, à l’ouest ? Aucun couloir n’y mène. Depuis que je suis réveillée, je me demande ce qu’il cache…", "action": "flag:teleporteur" },
-    { "qui": "Système", "texte": "Casque téléporteur obtenu. Vise un point au sol avec la souris et clique pour t’y téléporter.", "action": "objectif:Se téléporter dans le dôme isolé, à l’ouest de la base." }
+    { "qui": "Système", "texte": "Un casque flotte au-dessus de son socle. Personne ne sait pourquoi. Lui non plus." },
+    { "qui": "Anthica", "texte": "Le casque téléporteur, 2046. Il te transforme en information et te recompose un peu plus loin." },
+    { "qui": "Anthica", "texte": "Il refuse les murs, le vide et les portes fermées. Il a été conçu par des gens très prudents. Et un peu traumatisés." },
+    { "qui": "Anthica", "humeur": "neutre", "texte": "Tu vois le dôme isolé, à l’ouest ? Aucun couloir n’y mène. J’ai toujours voulu savoir ce qu’il cache.", "action": "flag:teleporteur" },
+    { "qui": "Système", "texte": "Casque obtenu. Clic : se téléporter. Molette : voir plus loin.", "action": "objectif:Se téléporter dans le dôme isolé, à l’ouest de la base." }
   ],
   "teleporteur-revoir": [
-    { "qui": "Anthica", "texte": "Le socle est vide maintenant : c’est toi qui portes le casque. Prends soin de lui." }
+    { "qui": "Anthica", "texte": "Le socle est vide. Le casque, c’est toi qui l’as. Il n’y en a qu’un, hein." }
   ]
 }

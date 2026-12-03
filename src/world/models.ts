@@ -199,15 +199,6 @@ export function plateforme() {
   return m.groupe();
 }
 
-/** Propulseur dorsal (porté par le joueur) : deux tuyères. */
-export function propulseur() {
-  const m = new Modele();
-  m.mat.box(0, 0, 0, 2, 5, 2, 0xd9dde3).box(3, 0, 0, 5, 5, 2, 0xd9dde3);
-  m.mat.box(0, 4, 0, 5, 5, 2, C.cyan);
-  m.mat.box(0, -1, 0, 2, 0, 2, 0x3a3d44).box(3, -1, 0, 5, 0, 2, 0x3a3d44);
-  return m.groupe();
-}
-
 // ---------------------------------------------------------------- Dôme 2026 : IA
 
 /** Cœur de calcul : une colonne de serveurs traversée de lumières. */
@@ -314,6 +305,197 @@ export function arche(couleur: number) {
   }
   m.mat.box(-9, 0, -1, -7, 2, 2, C.socle).box(7, 0, -1, 9, 2, 2, C.socle);
   return m.groupe();
+}
+
+// ---------------------------------------------------------------- Mini-fusée à chevaucher (dôme 2016)
+
+/**
+ * Mini-fusée couchée, nez vers +z. La selle est sur le dessus.
+ * `flamme` est renvoyée à part : sa taille suit la poussée.
+ */
+export function miniFusee() {
+  const m = new Modele();
+  const R = 2.4;
+  const rond = (x: number, y: number) => Math.hypot(x + 0.5, y - 2.5 + 0.5) <= R;
+  m.mat.box(-3, 0, 0, 3, 6, 15, (x, y, z) => (!rond(x, y) ? -1 : z >= 6 && z <= 7 ? C.cyan : y <= 1 ? C.blancOmbre : C.blanc));
+  for (let z = 15; z < 20; z++) {
+    const r = R * (1 - (z - 14) / 6);
+    m.mat.box(-3, 0, z, 3, 6, z + 1, (x, y) => (Math.hypot(x + 0.5, y - 2.5 + 0.5) <= r ? (z >= 18 ? 0xffd166 : C.orange) : -1));
+  }
+  // ailerons, tuyère, selle et guidon
+  m.mat.box(-5, 1, 0, -3, 2, 4, C.cyan).box(3, 1, 0, 5, 2, 4, C.cyan).box(-1, 5, 0, 1, 8, 3, C.cyan);
+  m.mat.box(-2, 1, -2, 2, 5, 0, 0x3a3d44);
+  m.mat.box(-1, 5, 6, 2, 6, 11, 0x2a2d33);
+  m.mat.box(-3, 6, 12, 4, 7, 13, C.grisFonce);
+  m.lumiere.box(-1, 4, 13, 2, 5, 14, C.vert); // voyant de bord
+  const groupe = m.groupe();
+  const f = new Modele();
+  f.lumiere.box(-1, 0, -6, 2, 3, 0, (_x, _y, z) => (z < -4 ? C.jaune : C.orange)).box(0, 1, -8, 1, 2, -6, 0xffffff);
+  const flamme = f.groupe(false);
+  flamme.position.set(0, 0.15, -0.2);
+  groupe.add(flamme);
+  return { groupe, flamme };
+}
+
+// ---------------------------------------------------------------- Cratère de météorite
+
+/** La météorite au fond du cratère : croûte sombre fendue de lave. */
+export function meteorite() {
+  const r = rng(77);
+  const m = new Modele();
+  for (let x = -6; x <= 6; x++)
+    for (let y = -5; y <= 5; y++)
+      for (let z = -6; z <= 6; z++) {
+        const d = Math.hypot(x + 0.5, (y + 0.5) * 1.2, z + 0.5);
+        if (d > 5.6 + r() * 0.8) continue;
+        if (r() < 0.3 && d > 3.5) m.lumiere.set(x, y + 5, z, [C.orange, 0xff5a1f, C.jaune][Math.floor(r() * 3)]);
+        else m.mat.set(x, y + 5, z, [0x2a201b, 0x3a2c24, 0x1d1714][Math.floor(r() * 3)]);
+      }
+  return m.groupe();
+}
+
+/** Débris : éclats de roche et de métal tordu projetés autour du cratère. */
+export function debris(graine: number) {
+  const r = rng(graine);
+  const m = new Modele();
+  const tons = [0x6a625c, 0x7a716a, 0x4e4844, 0x8c96a1];
+  for (let i = 0; i < 4 + r() * 4; i++) {
+    const x = Math.floor(r() * 6) - 3, z = Math.floor(r() * 6) - 3;
+    m.mat.box(x, 0, z, x + 1 + Math.floor(r() * 2), 1 + Math.floor(r() * 2), z + 1 + Math.floor(r() * 2), tons[Math.floor(r() * 4)]);
+  }
+  return m.groupe();
+}
+
+/** Éclats de paroi de verre brisée. */
+export function eclatsVerre(graine: number) {
+  const r = rng(graine);
+  const m = new Modele();
+  for (let i = 0; i < 6; i++) {
+    const x = Math.floor(r() * 8) - 4, z = Math.floor(r() * 8) - 4;
+    m.verre.box(x, 0, z, x + 1 + Math.floor(r() * 3), 1, z + 1, 0xcfe8ff);
+  }
+  m.mat.box(-1, 0, -1, 2, 3, 0, C.metal); // morceau de montant tordu
+  return m.groupe();
+}
+
+// ---------------------------------------------------------------- Décors d'ambiance des dômes
+
+/** Panneau indicateur du hub : un poteau et l'année du dôme en voxels lumineux. */
+export function panneau(texte: string, couleur: number) {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 1, 16, 1, 0x9aa2ab);
+  const l = texte.length * 4 + 1;
+  const g0 = -Math.floor(l / 2);
+  m.mat.box(g0, 16, 0, g0 + l, 23, 1, 0x2a2d33);
+  [...texte].forEach((car, i) => POLICE[car]?.forEach((ligne, rangee) => [...ligne].forEach((b, col) => b === '1' && m.lumiere.set(g0 + 1 + i * 4 + col, 21 - rangee, 1, couleur))));
+  return m.groupe();
+}
+
+/** 2006 : téléviseur cathodique sur un meuble. */
+export function televiseur(graine: number) {
+  const r = rng(graine);
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 10, 4, 6, 0x6b4a33);
+  m.mat.box(1, 4, 0, 9, 12, 7, 0xb9b2a3);
+  const barres = [C.blanc, C.jaune, C.cyan, C.vert, C.magenta, 0xff4444, 0x3355ff];
+  m.lumiere.box(2, 5, 7, 8, 11, 8, (x) => barres[(x + Math.floor(r() * 2)) % barres.length]);
+  m.mat.box(4, 12, 3, 5, 15, 4, C.grisFonce).box(6, 12, 3, 7, 14, 4, C.grisFonce); // antennes
+  return m.groupe();
+}
+
+/** 2006 : ordinateur portable ouvert sur un bureau. */
+export function portable() {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 1, 6, 1, C.socle).box(11, 0, 0, 12, 6, 1, C.socle).box(0, 0, 6, 1, 6, 7, C.socle).box(11, 0, 6, 12, 6, 7, C.socle);
+  m.mat.box(0, 6, 0, 12, 7, 7, 0xc9b79a);
+  m.mat.box(3, 7, 2, 9, 8, 6, 0xdadde2);
+  m.mat.box(3, 8, 1, 9, 13, 2, 0xdadde2);
+  m.lumiere.box(4, 9, 2, 8, 12, 3, 0x3f8cff);
+  return m.groupe();
+}
+
+/** 2006 : gros pouf. */
+export function pouf(couleur: number) {
+  const m = new Modele();
+  m.mat.boule(0, 2, 0, 3.6, (_x, y) => (y >= 4 ? teinte(couleur, 0.25) : couleur));
+  return m.groupe();
+}
+
+/** 2016 : réservoir de carburant. */
+export function reservoir() {
+  const m = new Modele();
+  m.mat.box(-4, 0, -4, 4, 18, 4, (x, y, z) => (Math.hypot(x + 0.5, z + 0.5) > 4 ? -1 : y % 6 === 5 ? C.cyan : C.blanc));
+  m.mat.box(-1, 18, -1, 1, 20, 1, C.grisFonce);
+  return m.groupe();
+}
+
+/** 2016 : tour de lancement en treillis. */
+export function tour() {
+  const m = new Modele();
+  for (let y = 0; y < 40; y++) {
+    for (const [x, z] of [[0, 0], [5, 0], [0, 5], [5, 5]]) m.mat.set(x, y, z, 0x8a8f99);
+    if (y % 5 === 0) m.mat.box(0, y, 0, 6, y + 1, 6, (x, _y, z) => (x === 0 || x === 5 || z === 0 || z === 5 ? 0x8a8f99 : -1));
+  }
+  m.lumiere.box(2, 40, 2, 4, 41, 4, 0xff3030); // feu de signalisation
+  return m.groupe();
+}
+
+/** Caisse de matériel. */
+export function caisse(couleur: number) {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 6, 5, 6, (x, y, z) => (x === 0 || x === 5 || z === 0 || z === 5 || y === 4 ? teinte(couleur, -0.25) : couleur));
+  return m.groupe();
+}
+
+/** 2026 : écran holographique flottant. */
+export function ecranHolo(couleur: number) {
+  const m = new Modele();
+  m.lumiere.box(0, 0, 0, 10, 6, 1, (x, y) => (y === 0 || y === 5 || x === 0 || x === 9 ? couleur : (x * 3 + y * 5) % 7 === 0 ? 0xffffff : teinte(couleur, -0.55)));
+  const g = m.groupe(false);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.material = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, toneMapped: false });
+  });
+  return g;
+}
+
+/** 2036 : paillasse de laboratoire avec flacons. */
+export function paillasse() {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 14, 7, 6, (_x, y) => (y === 6 ? 0xe8eeea : 0xcfd8d3));
+  m.verre.box(2, 7, 2, 4, 11, 4, 0xcfe8ff).box(6, 7, 1, 8, 10, 3, 0xcfe8ff).box(10, 7, 2, 12, 12, 4, 0xcfe8ff);
+  m.lumiere.box(2, 7, 2, 4, 9, 4, C.vert).box(6, 7, 1, 8, 8, 3, C.cyan).box(10, 7, 2, 12, 10, 4, C.vert);
+  return m.groupe();
+}
+
+/** 2036 : grande plante de serre en pot blanc. */
+export function plante(graine: number) {
+  const r = rng(graine);
+  const m = new Modele();
+  m.mat.box(-3, 0, -3, 3, 5, 3, 0xeef2ef);
+  for (let i = 0; i < 5; i++) m.mat.boule(Math.round((r() - 0.5) * 4), 7 + i * 2.5, Math.round((r() - 0.5) * 4), 2.6 - i * 0.3, () => [0x1fbf73, C.vert, 0x15a35f][Math.floor(r() * 3)]);
+  m.lumiere.set(1, 13, 2, C.cyan).set(-2, 10, 1, C.cyan);
+  return m.groupe();
+}
+
+/** 2046 : petit cube lumineux qui flotte. */
+export function cubeFlottant(couleur: number) {
+  const m = new Modele();
+  m.lumiere.box(0, 0, 0, 3, 3, 3, (x, y, z) => ((x + y + z) % 2 ? couleur : teinte(couleur, 0.5)));
+  return m.groupe(false);
+}
+
+// ---------------------------------------------------------------- Ciel : la Terre
+
+export function terre() {
+  const m = new Modele(1);
+  const r = rng(3);
+  m.mat.boule(0, 0, 0, 10, (x, y, z) => {
+    const n = Math.sin(x * 0.5) + Math.cos(z * 0.45 + y * 0.3) + r() * 0.5;
+    if (Math.abs(y) > 8) return 0xf2f6ff; // calottes
+    if (r() < 0.07) return 0xffffff; // nuages
+    return n > 0.9 ? (n > 1.3 ? 0x6b8f3a : 0x3f9a4a) : 0x2a6fd6;
+  });
+  return m.groupe(false);
 }
 
 // ---------------------------------------------------------------- Chiffres voxel (années au sol)
