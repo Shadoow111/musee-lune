@@ -1,4 +1,4 @@
-// Scène principale : la base lunaire, le joueur, les collisions et la caméra.
+// Scène principale : la base lunaire, le joueur, les collisions, la caméra et les interactions.
 
 import Phaser from 'phaser';
 import { construireCarte, Nature, type Carte } from '../world/MapBuilder';
@@ -6,12 +6,31 @@ import { DOMES, HUB, CRATERES, DRAPEAU } from '../world/mapData';
 import { T, TUILE } from '../world/textures';
 import { ACCENT_ZONE, PAL } from '../world/palette';
 import { Player } from '../entities/Player';
+import { ui } from '../ui/Interface';
+import { dialogue } from '../systems/DialogueManager';
+import { progression } from '../systems/Progress';
+
+/** Un point du décor avec lequel le joueur peut interagir (touche E). */
+interface Interactif {
+  x: number;
+  y: number;
+  rayon: number;
+  texte: string;
+  actif: () => boolean;
+  agir: () => Promise<void> | void;
+}
+
+const domeParId = (id: string) => [HUB, ...DOMES].find((d) => d.id === id)!;
 
 export class GameScene extends Phaser.Scene {
   carte!: Carte;
   calque!: Phaser.Tilemaps.TilemapLayer;
   joueur!: Player;
   obstacles!: Phaser.Physics.Arcade.StaticGroup;
+  private interactifs: Interactif[] = [];
+  private toucheE!: Phaser.Input.Keyboard.Key;
+  private attendreRelacheE = false; // évite qu'un E qui ferme un dialogue en rouvre un autre
+  private cinematique = false;
 
   constructor() {
     super('Game');
@@ -38,10 +57,16 @@ export class GameScene extends Phaser.Scene {
       .setRoundPixels(true)
       .setBackgroundColor(PAL.fond);
 
-    this.add
-      .text(6, 6, 'ZQSD / flèches : se déplacer', { fontFamily: 'monospace', fontSize: '10px', color: '#ffffff', backgroundColor: '#00000088', padding: { x: 4, y: 2 } })
-      .setScrollFactor(0)
-      .setDepth(100000);
+    this.toucheE = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.E);
+    this.creerTelephone();
+    this.creerObstaclesParlants();
+    this.restaurerProgression();
+
+    // L'interface HTML suit la taille du canvas.
+    const caler = () => ui.caler(this.game.canvas);
+    this.scale.on('resize', caler);
+    addEventListener('resize', caler);
+    this.time.delayedCall(0, caler);
 
     const params = new URLSearchParams(location.search);
     if (params.has('debug')) this.afficherDebug();
@@ -49,10 +74,151 @@ export class GameScene extends Phaser.Scene {
       // Vue d'ensemble de toute la base (tests)
       this.cameras.main.stopFollow().setBounds(0, 0, 0, 0, false).setZoom(270 / hauteurPx).centerOn(largeurPx / 2, hauteurPx / 2);
     }
+
+    if (!progression.a('intro')) {
+      this.time.delayedCall(400, () => this.jouer('intro').then(() => progression.poser('intro')));
+    }
   }
 
   update() {
+    if (ui.enDialogue || this.cinematique) {
+      this.joueur.setVelocity(0, 0);
+      this.joueur.anims.stop();
+      ui.montrerInvite(null);
+      return;
+    }
     this.joueur.update();
+
+    if (this.attendreRelacheE && this.toucheE.isUp) this.attendreRelacheE = false;
+    const proche = this.interactifProche();
+    ui.montrerInvite(proche?.texte ?? null);
+    if (proche && !this.attendreRelacheE && Phaser.Input.Keyboard.JustDown(this.toucheE)) proche.agir();
+  }
+
+  // ---------------------------------------------------------------- Interactions
+
+  private interactifProche() {
+    let meilleur: Interactif | null = null;
+    let dMin = Infinity;
+    for (const it of this.interactifs) {
+      if (!it.actif()) continue;
+      const d = Phaser.Math.Distance.Between(this.joueur.x, this.joueur.y - 3, it.x, it.y);
+      if (d < it.rayon && d < dMin) {
+        meilleur = it;
+        dMin = d;
+      }
+    }
+    return meilleur;
+  }
+
+  /** Joue un dialogue (fichiers JSON) et exécute ses actions. */
+  async jouer(id: string) {
+    await ui.dialogue(dialogue(id), (action) => this.executerAction(action));
+    this.attendreRelacheE = true;
+  }
+
+  private async executerAction(action: string) {
+    const [type, ...reste] = action.split(':');
+    const valeur = reste.join(':');
+    if (type === 'porte') await this.ouvrirPorte(valeur, true);
+    else if (type === 'flag') progression.poser(valeur);
+    else if (type === 'objectif') progression.objectif = valeur;
+  }
+
+  private creerTelephone() {
+    const d = domeParId('2006');
+    const x = d.cx * T, y = d.cy * T + 10;
+    this.decor('vitrine-2006', x, y, { w: 24, h: 8 });
+    const tel = this.add.image(x, y - 17, 'telephone').setOrigin(0.5, 1).setDepth(y + 1);
+    const bulle = this.add.image(x, y - 38, 'bulle').setDepth(90001);
+
+    // Tant qu'on n'a pas répondu, le téléphone sonne : écran qui clignote et bulle « ! ».
+    const sonnerie = this.time.addEvent({
+      delay: 450,
+      loop: true,
+      callback: () => tel.setTexture(tel.texture.key === 'telephone' ? 'telephone-allume' : 'telephone'),
+    });
+    this.tweens.add({ targets: bulle, y: bulle.y - 3, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+    const raccrocher = () => {
+      sonnerie.remove();
+      bulle.destroy();
+      tel.setTexture('telephone-allume');
+    };
+    if (progression.a('telephone')) raccrocher();
+
+    this.interactifs.push({
+      x, y: y - 4, rayon: 26,
+      get texte() {
+        return progression.a('telephone') ? 'Écouter le téléphone' : 'Décrocher le téléphone';
+      },
+      actif: () => true,
+      agir: async () => {
+        if (progression.a('telephone')) return this.jouer('telephone-veille');
+        raccrocher();
+        await this.jouer('telephone');
+      },
+    });
+  }
+
+  /** Portes verrouillées et gouffre : ils expliquent pourquoi on ne passe pas. */
+  private creerObstaclesParlants() {
+    for (const [id, cases] of Object.entries(this.carte.portes)) {
+      const c = this.centreDe(cases);
+      this.interactifs.push({ ...c, rayon: 36, texte: 'Examiner la porte', actif: () => !progression.a(`porte-${id}`), agir: () => this.jouer(`porte-${id}`) });
+    }
+    const g = this.centreDe(this.carte.gouffre);
+    this.interactifs.push({ ...g, rayon: 44, texte: 'Examiner le gouffre', actif: () => !progression.a('fusee'), agir: () => this.jouer('gouffre-2026') });
+  }
+
+  private centreDe(cases: [number, number][]) {
+    const x = cases.reduce((s, [cx]) => s + cx, 0) / cases.length;
+    const y = cases.reduce((s, [, cy]) => s + cy, 0) / cases.length;
+    return { x: x * T + T / 2, y: y * T + T / 2 };
+  }
+
+  /** Ouvre une porte : la caméra montre la porte, les panneaux disparaissent un à un. */
+  async ouvrirPorte(id: string, anime: boolean) {
+    const cases = this.carte.portes[id];
+    if (!cases) return;
+    progression.poser(`porte-${id}`);
+    const retirer = ([x, y]: [number, number]) => {
+      this.calque.putTileAt(TUILE.COULOIR, x, y);
+      this.carte.nature[y][x] = Nature.Couloir;
+    };
+    if (!anime) return cases.forEach(retirer);
+
+    this.cinematique = true;
+    const cam = this.cameras.main;
+    const centre = this.centreDe(cases);
+    const attendre = (ms: number) => new Promise<void>((ok) => this.time.delayedCall(ms, ok));
+    cam.stopFollow();
+    cam.pan(centre.x, centre.y, 700, 'Sine.easeInOut');
+    await attendre(800);
+
+    const etincelles = this.add.particles(0, 0, 'particule', {
+      speed: { min: 20, max: 70 }, lifespan: 450, scale: { start: 1, end: 0 },
+      tint: [Phaser.Display.Color.HexStringToColor(PAL.porteClair).color, 0xffffff, Phaser.Display.Color.HexStringToColor(PAL.jaune).color],
+      emitting: false,
+    }).setDepth(90002);
+    const tri = [...cases].sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
+    for (const c of tri) {
+      retirer(c);
+      etincelles.explode(5, c[0] * T + T / 2, c[1] * T + T / 2);
+      await attendre(60);
+    }
+    cam.shake(150, 0.004);
+    await attendre(500);
+    cam.pan(this.joueur.x, this.joueur.y, 600, 'Sine.easeInOut');
+    await attendre(650);
+    cam.startFollow(this.joueur, true, 0.12, 0.12);
+    this.time.delayedCall(1000, () => etincelles.destroy());
+    this.cinematique = false;
+  }
+
+  private restaurerProgression() {
+    for (const id of Object.keys(this.carte.portes)) {
+      if (progression.a(`porte-${id}`)) this.ouvrirPorte(id, false);
+    }
   }
 
   // ---------------------------------------------------------------- Construction
@@ -138,7 +304,7 @@ export class GameScene extends Phaser.Scene {
     // ?zone=2016 permet de démarrer dans un dôme (tests)
     const id = new URLSearchParams(location.search).get('zone');
     const d = [HUB, ...DOMES].find((dd) => dd.id === id) ?? HUB;
-    return { x: d.cx * T, y: (d.cy + (d === HUB ? 4 : 0)) * T };
+    return { x: d.cx * T, y: (d.cy + (d === HUB ? 4 : 3)) * T };
   }
 
   private afficherDebug() {
