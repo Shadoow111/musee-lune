@@ -13,6 +13,9 @@ class Interface {
   private boite = document.createElement('div');
   private nom = document.createElement('div');
   private texte = document.createElement('p');
+  private commandes = document.createElement('div');
+  private message = document.createElement('div');
+  private calculEl = document.createElement('div');
   enDialogue = false;
 
   constructor() {
@@ -20,9 +23,13 @@ class Interface {
     this.objectif.className = 'objectif';
     this.objectif.setAttribute('aria-live', 'polite');
 
-    const commandes = document.createElement('div');
-    commandes.className = 'commandes';
-    commandes.innerHTML = 'ZQSD / flèches : se déplacer<br>E : interagir';
+    this.commandes.className = 'commandes';
+    this.majCommandes([]);
+    this.message.className = 'message';
+    this.message.hidden = true;
+    this.message.setAttribute('role', 'status');
+    this.calculEl.className = 'calcul';
+    this.calculEl.hidden = true;
 
     this.invite.className = 'invite';
     this.invite.hidden = true;
@@ -38,7 +45,7 @@ class Interface {
     suite.textContent = '▼ E';
     this.boite.append(this.nom, this.texte, suite);
 
-    this.racine.append(this.objectif, commandes, this.invite, this.boite);
+    this.racine.append(this.objectif, this.commandes, this.invite, this.message, this.calculEl, this.boite);
     document.body.append(this.racine);
 
     progression.surChangement(() => this.majObjectif());
@@ -54,6 +61,44 @@ class Interface {
 
   private majObjectif() {
     this.objectif.innerHTML = `<b>Objectif</b> · ${progression.objectif}`;
+  }
+
+  /** Liste des commandes affichée en haut à droite (s'enrichit avec les équipements). */
+  majCommandes(extra: string[]) {
+    this.commandes.innerHTML = ['ZQSD / flèches : se déplacer', 'E : interagir', ...extra].join('<br>');
+  }
+
+  /** Court message en bas de l'écran (refus de téléportation, etc.). */
+  private minuterieMessage = 0;
+  afficherMessage(texte: string) {
+    this.message.textContent = texte;
+    this.message.hidden = false;
+    clearTimeout(this.minuterieMessage);
+    this.minuterieMessage = window.setTimeout(() => (this.message.hidden = true), 1800);
+  }
+
+  /**
+   * Écran de calcul quantique : des milliers de combinaisons défilent, puis le mot de passe apparaît.
+   */
+  calcul(motDePasse: string, duree = 2600) {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    this.calculEl.hidden = false;
+    return new Promise<void>((fin) => {
+      const debut = performance.now();
+      const tour = () => {
+        const k = Math.min(1, (performance.now() - debut) / duree);
+        const n = Math.floor(10 ** (2 + k * 13));
+        const essai = [...motDePasse].map((c, i) => (c === '-' || i / motDePasse.length < k * 0.9 - 0.2 ? c : alphabet[Math.floor(Math.random() * alphabet.length)])).join('');
+        this.calculEl.innerHTML = `<p class="titre">Calcul quantique</p><p class="essai">${essai}</p><p>${n.toLocaleString('fr-FR')} combinaisons testées en superposition</p>`;
+        if (k < 1) return requestAnimationFrame(tour);
+        this.calculEl.innerHTML = `<p class="titre">Mot de passe trouvé</p><p class="essai trouve">${motDePasse}</p>`;
+        setTimeout(() => {
+          this.calculEl.hidden = true;
+          fin();
+        }, 1400);
+      };
+      tour();
+    });
   }
 
   montrerInvite(texte: string | null) {

@@ -15,4 +15,4 @@ Options de test dans l'URL : `?zone=2016` (démarrer dans un dôme), `?debug` (c
 
 ## Contrôles
 
-ZQSD ou flèches : se déplacer. E : interagir. F : équipement de la fusée. Clic gauche : se téléporter.
+ZQSD ou flèches : se déplacer. E : interagir. F : propulseur (après le dôme 2016). Clic gauche : se téléporter (après le dôme 2046). Molette : zoom.
