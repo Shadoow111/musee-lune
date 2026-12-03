@@ -307,36 +307,6 @@ export function arche(couleur: number) {
   return m.groupe();
 }
 
-// ---------------------------------------------------------------- Mini-fusée à chevaucher (dôme 2016)
-
-/**
- * Mini-fusée couchée, nez vers +z. La selle est sur le dessus.
- * `flamme` est renvoyée à part : sa taille suit la poussée.
- */
-export function miniFusee() {
-  const m = new Modele();
-  const R = 2.4;
-  const rond = (x: number, y: number) => Math.hypot(x + 0.5, y - 2.5 + 0.5) <= R;
-  m.mat.box(-3, 0, 0, 3, 6, 15, (x, y, z) => (!rond(x, y) ? -1 : z >= 6 && z <= 7 ? C.cyan : y <= 1 ? C.blancOmbre : C.blanc));
-  for (let z = 15; z < 20; z++) {
-    const r = R * (1 - (z - 14) / 6);
-    m.mat.box(-3, 0, z, 3, 6, z + 1, (x, y) => (Math.hypot(x + 0.5, y - 2.5 + 0.5) <= r ? (z >= 18 ? 0xffd166 : C.orange) : -1));
-  }
-  // ailerons, tuyère, selle et guidon
-  m.mat.box(-5, 1, 0, -3, 2, 4, C.cyan).box(3, 1, 0, 5, 2, 4, C.cyan).box(-1, 5, 0, 1, 8, 3, C.cyan);
-  m.mat.box(-2, 1, -2, 2, 5, 0, 0x3a3d44);
-  m.mat.box(-1, 5, 6, 2, 6, 11, 0x2a2d33);
-  m.mat.box(-3, 6, 12, 4, 7, 13, C.grisFonce);
-  m.lumiere.box(-1, 4, 13, 2, 5, 14, C.vert); // voyant de bord
-  const groupe = m.groupe();
-  const f = new Modele();
-  f.lumiere.box(-1, 0, -6, 2, 3, 0, (_x, _y, z) => (z < -4 ? C.jaune : C.orange)).box(0, 1, -8, 1, 2, -6, 0xffffff);
-  const flamme = f.groupe(false);
-  flamme.position.set(0, 0.15, -0.2);
-  groupe.add(flamme);
-  return { groupe, flamme };
-}
-
 // ---------------------------------------------------------------- Cratère de météorite
 
 /** La météorite au fond du cratère : croûte sombre fendue de lave. */
@@ -862,4 +832,128 @@ export function machineLitha() {
   m.lumiere.set(9, 12, 6, 0x4fd66b);
   m.mat.box(1, 17, 2, 4, 19, 5, 0xf3e3c3).box(5, 17, 2, 8, 18, 5, 0xf3e3c3); // tasses posées dessus
   return m.groupe();
+}
+
+// ---------------------------------------------------------------- Personnages non joueurs
+
+/**
+ * Personnage articulé (mêmes pivots que l'astronaute, pour réutiliser l'animation de marche).
+ * `tenue`, `peau`, `cheveux` : couleurs. `chapeau` : casquette de couleur, optionnelle.
+ */
+export function personnage(tenue: number, peau: number, cheveux: number, pantalon = 0x3a3d48, chapeau?: number): Astronaute {
+  const racine = new THREE.Group();
+  const corps = new THREE.Group();
+  racine.add(corps);
+  const jambe = () => {
+    const m = new Modele();
+    m.mat.box(0, 1, 0, 2, 4, 2, pantalon).box(0, 0, 0, 2, 1, 2, 0x2a2d33);
+    return m.groupe();
+  };
+  const jambes: [THREE.Group, THREE.Group] = [pivot(jambe(), -0.11, 0.4, 0, -0.4), pivot(jambe(), 0.11, 0.4, 0, -0.4)];
+  racine.add(...jambes);
+  const torse = new Modele();
+  torse.mat.box(0, 0, 0, 5, 5, 3, (_x, y) => (y === 4 ? teinte(tenue, 0.2) : tenue));
+  const t = torse.groupe();
+  t.position.y = 0.4;
+  corps.add(t);
+  const unBras = () => {
+    const m = new Modele();
+    m.mat.box(0, 1, 0, 1, 4, 1, tenue).box(0, 0, 0, 1, 1, 1, peau);
+    return m.groupe();
+  };
+  const bras: [THREE.Group, THREE.Group] = [pivot(unBras(), -0.3, 0.86, 0, -0.4), pivot(unBras(), 0.3, 0.86, 0, -0.4)];
+  corps.add(...bras);
+  const tete = new Modele();
+  tete.mat.box(0, 0, 0, 4, 4, 4, peau);
+  tete.mat.box(0, 3, 0, 4, 5, 4, chapeau ?? cheveux).box(0, 1, 0, 4, 4, 1, cheveux); // cheveux (arrière)
+  if (chapeau) tete.mat.box(0, 3, 4, 4, 4, 6, chapeau); // visière
+  tete.mat.set(1, 2, 4, 0x1b1b22).set(2, 2, 4, peau).set(3, 2, 4, 0x1b1b22); // yeux
+  const g = tete.groupe();
+  g.position.y = 0.9;
+  corps.add(g);
+  return { racine, corps, jambes, bras };
+}
+
+/** Drone de surveillance : corps lumineux et quatre rotors. */
+export function drone(couleur: number) {
+  const m = new Modele();
+  m.mat.box(-2, 0, -2, 2, 2, 2, 0xd9dde3);
+  m.lumiere.box(-1, -1, -1, 1, 0, 1, couleur);
+  for (const [x, z] of [[-4, -4], [3, -4], [-4, 3], [3, 3]]) {
+    m.mat.box(x, 1, z, x + 1, 2, z + 1, C.socle);
+    m.mat.box(x - 1, 2, z, x + 2, 3, z + 1, 0x9aa2ab);
+  }
+  m.mat.box(-3, 1, -1, 3, 2, 1, C.socle).box(-1, 1, -3, 1, 2, 3, C.socle);
+  return m.groupe(false);
+}
+
+/** Flamme de moteur de la grande fusée (taille animée). */
+export function flammeMoteur() {
+  const m = new Modele();
+  for (let y = 0; y < 18; y++) {
+    const r = 3.2 * (1 - y / 22);
+    m.lumiere.box(-4, -y - 1, -4, 4, -y, 4, (x, _y, z) => (Math.hypot(x + 0.5, z + 0.5) > r ? -1 : y < 4 ? 0xffffff : y < 10 ? C.jaune : C.orange));
+  }
+  return m.groupe(false);
+}
+
+// ---------------------------------------------------------------- Terre : Cap Canaveral
+
+export function palmier(graine: number) {
+  const r = rng(graine);
+  const m = new Modele();
+  let x = 0;
+  for (let y = 0; y < 26; y++) {
+    if (y % 6 === 5) x += r() < 0.5 ? 1 : 0;
+    m.mat.box(x, y, 0, x + 2, y + 1, 2, y % 3 === 0 ? 0x8a6a42 : 0x9c7a4e);
+  }
+  for (let a = 0; a < 6; a++) {
+    const t = (a / 6) * Math.PI * 2;
+    for (let i = 1; i < 9; i++) m.mat.set(x + Math.round(Math.cos(t) * i), 26 - Math.floor(i * i * 0.06), Math.round(Math.sin(t) * i), i % 2 ? 0x2f9e4a : 0x3fbf5a);
+  }
+  return m.groupe();
+}
+
+/** Grand hangar d'assemblage (inspiré des bâtiments de Floride, design original). */
+export function hangar() {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 60, 80, 50, (x, y, z) => (z === 49 && x >= 18 && x < 42 && y < 70 ? (y % 6 === 0 ? 0x9aa2ab : 0xc9ccd2) : x % 12 === 0 || y % 10 === 0 ? 0xdfe3e8 : 0xf2f4f7));
+  m.mat.box(4, 50, 50, 14, 74, 51, (_x, y) => (y % 4 < 2 ? 0xd04040 : 0xf2f4f7)); // bandes peintes
+  m.mat.box(46, 50, 50, 56, 74, 51, 0x2a5aa8);
+  return m.groupe();
+}
+
+/** Tour de service du pas de tir, avec bras d'accès. */
+export function tourService() {
+  const m = new Modele();
+  for (let y = 0; y < 70; y++) {
+    for (const [x, z] of [[0, 0], [7, 0], [0, 7], [7, 7]]) m.mat.set(x, y, z, 0x6f747c);
+    if (y % 6 === 0) m.mat.box(0, y, 0, 8, y + 1, 8, (x, _y, z) => (x === 0 || x === 7 || z === 0 || z === 7 ? 0x8a8f99 : -1));
+  }
+  m.mat.box(8, 52, 3, 18, 54, 5, 0x8a8f99); // bras d'accès vers la fusée
+  m.lumiere.box(3, 70, 3, 5, 72, 5, 0xff3030);
+  return m.groupe();
+}
+
+/** Panneau d'entrée (texte peint sur une texture). */
+export function panneauTexte(lignes: string[], fond = '#2a5aa8') {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 96;
+  const x = c.getContext('2d')!;
+  x.fillStyle = fond;
+  x.fillRect(0, 0, 256, 96);
+  x.fillStyle = '#ffffff';
+  x.font = 'bold 22px system-ui, sans-serif';
+  x.textAlign = 'center';
+  lignes.forEach((l, i) => x.fillText(l, 128, 38 + i * 30));
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const g = new THREE.Group();
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  p.position.y = 1.4;
+  const pied = new Modele();
+  pied.mat.box(-12, 0, 0, -11, 9, 1, 0x9aa2ab).box(11, 0, 0, 12, 9, 1, 0x9aa2ab);
+  g.add(pied.groupe(), p);
+  return g;
 }

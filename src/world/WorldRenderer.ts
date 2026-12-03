@@ -370,6 +370,11 @@ export function construireMonde(carte: Carte): Monde {
   dehors(M.rover(), 58, 102, 0.8);
   dehors(M.rover(), 120, 54, -1.4);
   dehors(M.atterrisseur(), 15, 92, 0.3, 3);
+  // Verticalité à l'extérieur : pylônes de signalisation et grand radiotélescope (ils ne cachent pas l'intérieur des dômes)
+  for (const [x, z] of [[8, 12], [124, 10], [124, 104], [4, 60], [96, 106], [60, 6]]) dehors(M.tour(), x, z, 0, 1);
+  const grand = M.parabole();
+  grand.scale.setScalar(2.2);
+  dehors(grand, 118, 74, -0.8, 3);
   for (const [x, z, l, r] of [[88, 78, 5, 0.3], [60, 24, 4, -0.2]] as const) dehors(M.conduite(l), x, z, r, 1);
 
   poser(M.drapeau(), DRAPEAU.x + 0.5, DRAPEAU.y + 0.5, 0, 0);

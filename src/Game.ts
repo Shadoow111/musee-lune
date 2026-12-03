@@ -2,28 +2,36 @@
 // Le contenu propre à chaque dôme est dans src/domes/.
 
 import * as THREE from 'three';
-import { construireCarte, Nature, type Carte } from './world/MapBuilder';
+import { construireCarte, Nature, domeParId, type Carte } from './world/MapBuilder';
 import { construireMonde, SOL, DEPART_HUB, type Monde } from './world/WorldRenderer';
+import { construireTerre, TERRE, type ZoneTerre } from './world/Terre';
 import { DOMES, HUB } from './world/mapData';
 import { PAL } from './world/palette';
+import * as M from './world/models';
 import { hex } from './engine/voxel';
 import { clavier } from './engine/Input';
 import { animer, attendre, lisse, majAnimations } from './engine/anim';
-import { COURBURE, courberScene } from './engine/courbure';
+import { COURBURE, courberScene, sansCourbure } from './engine/courbure';
 import { Player, RAYON_JOUEUR } from './entities/Player';
 import { Anthica } from './entities/Anthica';
-import { MiniFusee, RAYON_FUSEE } from './entities/MiniFusee';
+import { Lanceur, type Plateforme } from './entities/Lanceur';
+import { Pnj, type DefPnj } from './entities/Pnj';
 import { Teleporteur } from './systems/Teleport';
 import { ui } from './ui/Interface';
-import { dialogue } from './systems/DialogueManager';
+import { portraitPnj } from './ui/portraits';
+import { dialogue, type Replique } from './systems/DialogueManager';
 import { progression } from './systems/Progress';
 import { installerDomes } from './domes';
 import type { Interactif, Jeu } from './domes/Jeu';
+import textesPnj from './data/pnj.json';
 
 interface Particule { mesh: THREE.Mesh; v: THREE.Vector3; vie: number }
+interface EtoileFilante { mesh: THREE.Mesh; v: THREE.Vector3; vie: number }
+interface Drone { objet: THREE.Object3D; x: number; z: number; r: number; h: number; v: number; phase: number }
 
 const DECALAGE_CAMERA = new THREE.Vector3(0, 11.5, 8.5);
 const params = new URLSearchParams(location.search);
+const CLE_PAD = 'musee-lune-pad';
 
 /** Dialogue joué en examinant une porte verrouillée, selon ce que le joueur possède. */
 const DIALOGUE_PORTE: Record<string, () => { id: string; texte: string }> = {
@@ -32,19 +40,39 @@ const DIALOGUE_PORTE: Record<string, () => { id: string; texte: string }> = {
   '2046': () => (progression.a('puce') ? { id: 'porte-2046-calcul', texte: 'Utiliser la puce quantique' } : { id: 'porte-2046', texte: 'Examiner la porte' }),
 };
 
+/** Étape de l'aventure, pour les indices des PNJ. */
+function etape() {
+  const a = (f: string) => progression.a(f);
+  if (a('fin') || a('final-vu')) return 'fin';
+  if (a('teleporteur')) return 'final';
+  if (a('porte-2046')) return 'casque';
+  if (a('puce')) return 'code';
+  if (a('porte-2036')) return 'puce';
+  if (a('ia')) return 'ia';
+  if (a('fusee')) return 'cratere';
+  if (a('telephone')) return 'fusee';
+  return 'debut';
+}
+
 export class Game implements Jeu {
   private renderer = new THREE.WebGLRenderer({ antialias: true });
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(38, 1, 0.5, 900);
   private soleil = new THREE.DirectionalLight(0xfff6e8, 2.1);
+  private ciel = new THREE.HemisphereLight(0xb9c8ff, 0x2a2a33, 0.9);
   private horloge = new THREE.Clock();
 
   carte!: Carte;
   private monde!: Monde;
+  private terre!: ZoneTerre;
   joueur!: Player;
   anthica: Anthica | null = null;
-  private fusee: MiniFusee | null = null;
+  private lanceur!: Lanceur;
+  private pads!: Record<string, Plateforme>;
   private teleporteur!: Teleporteur;
+  private pnjs: Pnj[] = [];
+  private drones: Drone[] = [];
+  private filantes: EtoileFilante[] = [];
   private interactifs: Interactif[] = [];
   private particules: Particule[] = [];
   private actions = new Map<string, ((valeur: string) => Promise<void> | void)[]>();
@@ -53,12 +81,14 @@ export class Game implements Jeu {
   private suivre = true;
   private secousse = 0;
   private cinematique = false;
+  private surTerre = false;
   private attendreRelache = false; // évite qu'une touche qui ferme un dialogue en rouvre un autre
   private zoom = 2.6; // molette : 1 (près) à 2.6 (loin) ; on commence de loin
   private zoomCible = 2.6;
   private majParImage: ((dt: number, t: number) => void)[] = [];
   private images = 0;
   private prochaineBraise = 0;
+  private prochaineFilante = 2;
   private fps = { images: 0, temps: 0, valeur: 0 };
 
   /** Crée le jeu en plusieurs étapes ; `progres` reçoit l'avancement réel (0 à 100). */
@@ -80,14 +110,13 @@ export class Game implements Jeu {
     this.scene.fog = new THREE.Fog(PAL.fond, 30, 60);
 
     // ---- Lumière : ciel lunaire froid + soleil rasant qui projette des ombres
-    this.scene.add(new THREE.HemisphereLight(0xb9c8ff, 0x2a2a33, 0.9));
+    this.scene.add(this.ciel);
     this.soleil.castShadow = true;
     this.soleil.shadow.mapSize.set(2048, 2048);
     Object.assign(this.soleil.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 70 });
     this.soleil.shadow.bias = -0.0004;
     this.soleil.shadow.normalBias = 0.03;
     this.scene.add(this.soleil, this.soleil.target);
-
   }
 
   private async charger(progres: (p: number) => void) {
@@ -95,14 +124,15 @@ export class Game implements Jeu {
     progres(5);
     await souffle();
 
-    // ---- Monde et joueur
+    // ---- La Lune, la Terre et le joueur
     this.carte = construireCarte();
     progres(15);
     await souffle();
     this.monde = construireMonde(this.carte);
+    this.terre = construireTerre();
+    this.scene.add(this.monde.racine, this.monde.ciel, this.terre.racine);
     progres(50);
     await souffle();
-    this.scene.add(this.monde.racine, this.monde.ciel);
 
     const depart = this.positionDepart();
     this.joueur = new Player(depart.x, depart.z);
@@ -124,6 +154,9 @@ export class Game implements Jeu {
 
     this.creerObstaclesParlants();
     installerDomes(this);
+    this.creerFusee();
+    this.creerPnj();
+    this.creerDrones();
     this.restaurerPortes();
     this.majCommandes();
     courberScene(this.scene);
@@ -142,6 +175,7 @@ export class Game implements Jeu {
     redimensionner();
 
     if (params.has('vue')) this.vueDEnsemble();
+
     // Compilation des shaders pendant le chargement (sinon la première image fige)
     this.renderer.compile(this.scene, this.camera);
     progres(95);
@@ -159,10 +193,6 @@ export class Game implements Jeu {
 
   get libre() {
     return !ui.enDialogue && !this.cinematique;
-  }
-
-  private get enVol() {
-    return !!this.fusee?.pilotee;
   }
 
   /** Première arrivée : le joueur se matérialise sur le socle du hub. */
@@ -185,7 +215,7 @@ export class Game implements Jeu {
     this.majParticules(dt);
     this.majParImage.forEach((f) => f(dt, t));
 
-    // Hologramme du hub : la petite lune tourne et flotte au-dessus du socle d'arrivée
+    // Décor animé : anneau de la statue, Terre dans le ciel, robots, drones, océan, braises, étoiles filantes
     this.monde.astreHolo.rotation.y += dt * 0.6;
     this.monde.astreHolo.position.y = 2.9 + Math.sin(t * 1.5) * 0.12;
     this.monde.terre.rotation.y += dt * 0.02;
@@ -194,8 +224,13 @@ export class Game implements Jeu {
       r.objet.position.set(HUB.cx + Math.cos(a) * r.rayon, SOL, HUB.cy + Math.sin(a) * r.rayon);
       r.objet.rotation.y = -a + (r.vitesse > 0 ? 0 : Math.PI);
     }
-
-    // Braises qui montent du fond du cratère
+    for (const d of this.drones) {
+      const a = d.phase + t * d.v;
+      d.objet.position.set(d.x + Math.cos(a) * d.r, d.h + Math.sin(t * 2 + d.phase) * 0.12, d.z + Math.sin(a) * d.r);
+      d.objet.rotation.y = -a;
+    }
+    this.terre.ocean.position.y = SOL - 0.35 + Math.sin(t * 0.8) * 0.04;
+    if (!this.surTerre) this.majCiel(dt);
     if ((this.prochaineBraise -= dt) <= 0) {
       this.prochaineBraise = 0.12;
       const f = this.monde.fondCratere;
@@ -205,16 +240,17 @@ export class Game implements Jeu {
     if (!this.libre) {
       this.joueur.immobile();
       ui.montrerInvite(null);
-    } else if (this.enVol) {
-      this.piloter(dt);
     } else {
       this.joueur.update(dt, clavier.direction(), (x, z) => this.bloque(x, z, RAYON_JOUEUR));
-      if (this.attendreRelache && !clavier.enfoncee('KeyE', 'KeyF')) this.attendreRelache = false;
-      this.interagir();
+      if (this.attendreRelache && !clavier.enfoncee('KeyE')) this.attendreRelache = false;
+      const proche = this.interactifProche();
+      ui.montrerInvite(proche?.texte ?? null);
+      if (proche && !this.attendreRelache && clavier.pressee('KeyE')) proche.agir();
     }
-    this.fusee?.update(dt);
+    for (const p of this.pnjs) p.update(dt, this.joueur, (x, z) => this.bloque(x, z, 0.3));
+    this.lanceur.update();
     this.anthica?.update(dt, this.joueur);
-    this.teleporteur.update(dt, this.libre && !this.enVol && progression.a('teleporteur'), this.joueur);
+    this.teleporteur.update(dt, this.libre && !this.surTerre && progression.a('teleporteur'), this.joueur);
 
     this.majCamera(dt);
     this.majCoupoles(dt);
@@ -224,104 +260,221 @@ export class Game implements Jeu {
     clavier.finImage();
   }
 
-  /** Interactions à pied : E sur les objets, F pour monter sur la mini-fusée. */
-  private interagir() {
-    const f = this.fusee;
-    const presDeLaFusee = f && progression.a('fusee') && Math.hypot(this.joueur.x - f.x, this.joueur.z - f.z) < 1.7;
-    if (presDeLaFusee) {
-      ui.montrerInvite('Monter sur la mini-fusée', 'F');
-      if (!this.attendreRelache && clavier.pressee('KeyF')) this.monter();
-      return;
+  /** Étoiles filantes : de fins traits lumineux au-dessus de l'horizon lunaire. */
+  private majCiel(dt: number) {
+    if ((this.prochaineFilante -= dt) <= 0) {
+      this.prochaineFilante = 1.2 + Math.random() * 3;
+      const lacet = (Math.random() - 0.5) * 1.1, tangage = -0.58 - Math.random() * 0.08;
+      const dir = new THREE.Vector3(Math.sin(lacet) * Math.cos(tangage), Math.sin(tangage), -Math.cos(lacet) * Math.cos(tangage));
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(9, 0.35, 0.35), sansCourbure(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, fog: false, toneMapped: false })));
+      mesh.position.copy(dir.multiplyScalar(320));
+      const sens = Math.random() < 0.5 ? -1 : 1;
+      mesh.rotation.z = sens * 0.35;
+      this.monde.ciel.add(mesh);
+      this.filantes.push({ mesh, v: new THREE.Vector3(sens * 160, -55, 0), vie: 0.9 });
     }
-    const proche = this.interactifProche();
-    ui.montrerInvite(proche?.texte ?? null);
-    if (proche && !this.attendreRelache && clavier.pressee('KeyE')) proche.agir();
-  }
-
-  // ---------------------------------------------------------------- Mini-fusée
-
-  garerMiniFusee(x: number, z: number, angle: number) {
-    this.fusee = new MiniFusee(x, z, angle);
-    this.scene.add(this.fusee.objet);
-  }
-
-  /** Le joueur saute sur la selle, puis la fusée décolle dans un nuage de poussière. */
-  private async monter() {
-    const f = this.fusee!;
-    this.cinematique = true;
-    const depart = { x: this.joueur.x, z: this.joueur.z };
-    await animer(0.35, (k) => {
-      this.joueur.placerEn(depart.x + (f.x - depart.x) * k, depart.z + (f.z - depart.z) * k, f.angle);
-      this.joueur.objet.position.y = SOL + Math.sin(k * Math.PI) * 0.6 + k * 0.3;
-    });
-    f.pilotee = true;
-    this.joueur.asseoir(true);
-    f.objet.add(this.joueur.objet);
-    this.joueur.objet.position.set(0, 0.22, -0.1);
-    this.joueur.objet.rotation.set(0, 0, 0);
-    this.poussiere(f.x, f.z);
-    this.secousse = 0.3;
-    await animer(0.9, (k) => {
-      f.altitude = lisse(k);
-      f.flammeDecollage(1 - k * 0.5);
-      if (Math.random() < 0.5) this.etincelles(f.x, SOL + 0.1, f.z, [0x9a9aa2, 0x7d7d84, hex(PAL.orange)], 2, 0.3);
-    });
-    this.cinematique = false;
-    this.majCommandes();
-    if (!progression.a('mini-fusee-vue')) {
-      progression.poser('mini-fusee-vue');
-      await this.jouer('mini-fusee');
+    for (let i = this.filantes.length - 1; i >= 0; i--) {
+      const f = this.filantes[i];
+      f.mesh.position.addScaledVector(f.v, dt);
+      f.vie -= dt;
+      (f.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, f.vie * 2);
+      if (f.vie <= 0) {
+        f.mesh.removeFromParent();
+        f.mesh.geometry.dispose();
+        this.filantes.splice(i, 1);
+      }
     }
   }
 
-  /** La fusée se pose, puis le joueur saute à terre à côté. */
-  private async descendre() {
-    const f = this.fusee!;
-    if (this.surGouffre(f.x, f.z, RAYON_FUSEE)) return ui.afficherMessage('Descendre ici ? Au-dessus du cratère ? Non.');
-    const cotes = [Math.PI / 2, -Math.PI / 2, Math.PI, 0].map((a) => ({ x: f.x + Math.sin(f.angle + a) * 0.9, z: f.z + Math.cos(f.angle + a) * 0.9 }));
-    const place = cotes.find((p) => !this.bloque(p.x, p.z, RAYON_JOUEUR, true));
-    if (!place) return ui.afficherMessage('Pas la place de se poser ici.');
+  // ---------------------------------------------------------------- La grande fusée et ses voyages
+
+  private creerFusee() {
+    const d16 = domeParId('2016'), d26 = domeParId('2026');
+    this.pads = {
+      '2016': { id: '2016', nom: 'Lune · dôme 2016', x: d16.cx, z: d16.cy - 1, surTerre: false },
+      '2026': { id: '2026', nom: 'Lune · dôme 2026', x: d26.cx, z: d26.cy + 4.5, surTerre: false },
+      terre: { id: 'terre', nom: 'Terre · Cap Canaveral', x: TERRE.x, z: TERRE.z, surTerre: true },
+    };
+    let padSauve = '2016';
+    try {
+      padSauve = localStorage.getItem(CLE_PAD) ?? '2016';
+    } catch {
+      /* pas de sauvegarde */
+    }
+    this.lanceur = new Lanceur(this.pads[padSauve] ?? this.pads['2016']);
+    this.scene.add(this.lanceur.objet);
+    const L = this.lanceur;
+    this.interactifs.push({
+      get x() {
+        return L.pad.x;
+      },
+      get z() {
+        return L.pad.z + 0.4;
+      },
+      rayon: 2.9,
+      get texte() {
+        return progression.a('fusee') ? 'Monter dans la fusée' : 'Examiner la fusée';
+      },
+      actif: () => true,
+      agir: async () => {
+        if (!progression.a('fusee')) return this.jouer('fusee');
+        const destinations = Object.values(this.pads).filter((p) => p.id !== L.pad.id);
+        const choix = await ui.choix('Destination ?', destinations.map((p) => ({ id: p.id, texte: p.nom })));
+        this.attendreRelache = true;
+        if (choix) await this.voyager(this.pads[choix]);
+      },
+    });
+  }
+
+  /** Décollage, voyage, atterrissage : le joueur est dans la fusée. */
+  private async voyager(dest: Plateforme) {
+    const L = this.lanceur, j = this.joueur;
     this.cinematique = true;
-    f.vx = f.vz = 0;
-    await animer(0.7, (k) => {
-      f.altitude = 1 - lisse(k);
-      f.flammeDecollage(0.6 * (1 - k));
+    // Le joueur monte à bord
+    const depart = { x: j.x, z: j.z };
+    await animer(0.6, (k) => {
+      j.placerEn(depart.x + (L.pad.x - depart.x) * k, depart.z + (L.pad.z + 0.3 - depart.z) * k);
+      j.objet.scale.setScalar(1 - k * 0.9);
     });
-    this.poussiere(f.x, f.z);
-    this.secousse = 0.15;
-    f.pilotee = false;
-    f.objet.remove(this.joueur.objet);
-    this.scene.add(this.joueur.objet);
-    this.joueur.asseoir(false);
-    await animer(0.3, (k) => {
-      this.joueur.placerEn(f.x + (place.x - f.x) * k, f.z + (place.z - f.z) * k, f.angle);
-      this.joueur.objet.position.y = SOL + 0.3 * (1 - k) + Math.sin(k * Math.PI) * 0.4;
+    j.objet.visible = false;
+    const zoomAvant = this.zoomCible;
+    this.zoomCible = 2.6;
+    this.suivre = false;
+
+    // Décollage : flammes, fumée au sol, tremblement
+    const p0 = L.pad;
+    await animer(3.4, (k) => {
+      L.poussee = 1;
+      L.altitude = 50 * k * k * k;
+      this.secousse = 0.3 * (1 - k);
+      this.cible.set(p0.x, SOL + L.altitude * 0.35, p0.z);
+      if (k < 0.5 && Math.random() < 0.8) this.fumee(p0.x, p0.z);
     });
-    this.joueur.placerEn(place.x, place.z, f.angle);
+
+    // Voyage : écran de transition, pendant lequel on change de monde
+    await ui.transition(dest.surTerre ? 'Cap sur la Terre. 384 400 km. Attachez vos ceintures.' : `Retour vers la Lune : ${dest.nom.split('· ')[1]}.`, () => {
+      L.poser(dest);
+      L.altitude = 50;
+      this.environnement(dest.surTerre);
+      j.placerEn(dest.x, dest.z + 0.3);
+      this.cible.set(dest.x, SOL + 50 * 0.35, dest.z);
+      if (this.anthica) {
+        // Anthica ne peut pas quitter la base : elle attend au pied de la fusée, sur la Lune
+        this.anthica.objet.visible = !dest.surTerre;
+        this.anthica.placerEn(dest.x + 1.5, dest.z + 2.5);
+      }
+      this.majCommandes();
+    });
+
+    // Atterrissage
+    await animer(3.4, (k) => {
+      const e = 1 - Math.pow(1 - k, 3);
+      L.altitude = 50 * (1 - e);
+      L.poussee = 0.4 + 0.6 * (1 - k * 0.6);
+      this.cible.set(dest.x, SOL + L.altitude * 0.35, dest.z);
+      if (k > 0.75 && Math.random() < 0.8) this.fumee(dest.x, dest.z);
+    });
+    L.altitude = 0;
+    L.poussee = 0;
+    this.secousse = 0.25;
+    for (let i = 0; i < 4; i++) this.fumee(dest.x, dest.z);
+    try {
+      localStorage.setItem(CLE_PAD, dest.id);
+    } catch {
+      /* pas de sauvegarde */
+    }
+
+    // Le joueur ressort au pied de la fusée
+    j.objet.visible = true;
+    await animer(0.6, (k) => {
+      j.placerEn(dest.x, dest.z + 0.3 + k * 2.4);
+      j.objet.scale.setScalar(0.1 + k * 0.9);
+    });
+    j.objet.scale.setScalar(1);
+    this.zoomCible = zoomAvant;
+    this.suivre = true;
     this.cinematique = false;
     this.attendreRelache = true;
-    this.majCommandes();
+    if (dest.surTerre && !progression.a('terre-vue')) {
+      progression.poser('terre-vue');
+      await this.jouer('terre-arrivee');
+    }
   }
 
-  /** Nuage de poussière lunaire au sol. */
-  private poussiere(x: number, z: number) {
-    for (let i = 0; i < 4; i++) this.etincelles(x, SOL + 0.05, z, [0xb5b5bc, 0x9a9aa2, 0xd9d9de], 6, 0.4);
+  /** Lune ou Terre : ciel, brouillard et lumière. */
+  private environnement(terre: boolean) {
+    this.surTerre = terre;
+    const fond = new THREE.Color(terre ? 0x8fc7ff : PAL.fond);
+    this.scene.background = fond;
+    (this.scene.fog as THREE.Fog).color.copy(fond);
+    this.monde.ciel.visible = !terre;
+    this.ciel.color.set(terre ? 0xcfe6ff : 0xb9c8ff);
+    this.ciel.groundColor.set(terre ? 0x6a8a4a : 0x2a2a33);
+    this.ciel.intensity = terre ? 1.4 : 0.9;
+    this.soleil.color.set(terre ? 0xfff2d6 : 0xfff6e8);
+    this.soleil.intensity = terre ? 2.6 : 2.1;
+    COURBURE.uCourbure.value = terre ? 0.006 : 0.012;
   }
 
-  private piloter(dt: number) {
-    const f = this.fusee!;
-    if (clavier.pressee('KeyF')) {
-      this.descendre();
-      return;
+  /** Nuage de fumée et de poussière au pied de la fusée. */
+  private fumee(x: number, z: number) {
+    const a = Math.random() * Math.PI * 2, r = 1 + Math.random() * 1.5;
+    this.etincelles(x + Math.cos(a) * r, SOL + 0.2, z + Math.sin(a) * r, [0xd9d9de, 0xb5b5bc, 0xf2f4f7], 2, 0.6);
+  }
+
+  // ---------------------------------------------------------------- PNJ et drones
+
+  private creerPnj() {
+    const h = HUB, d26 = domeParId('2026'), d46 = domeParId('2046');
+    const defs: DefPnj[] = [
+      { id: 'margot', nom: 'Margot, guide', x: h.cx - 7, z: h.cy + 1, rayon: 4, hologramme: true, couleurs: { tenue: hex(PAL.orange), peau: 0xf1c7a0, cheveux: 0x6b3a1e, chapeau: hex(PAL.orange) } },
+      { id: 'sacha', nom: 'Sacha, 9 ans', x: h.cx + 7, z: h.cy - 2, rayon: 4, hologramme: true, couleurs: { tenue: hex(PAL.vert), peau: 0xc98d63, cheveux: 0x1d1a16, pantalon: 0x2a5aa8 } },
+      { id: 'okafor', nom: 'Pr Okafor', x: h.cx + 1, z: h.cy - 10, rayon: 3, hologramme: true, couleurs: { tenue: 0xf2f4f7, peau: 0x7a4e2d, cheveux: 0xd9d9de } },
+      { id: 'ines', nom: 'Inès, technicienne', x: d26.cx - 3, z: d26.cy - 1, rayon: 2.5, hologramme: true, couleurs: { tenue: hex(PAL.magenta), peau: 0xe8b48a, cheveux: 0x2a1a12 } },
+      { id: 'touriste2046', nom: 'Touriste de 2046', x: d46.cx + 2.5, z: d46.cy + 2, rayon: 3, hologramme: true, couleurs: { tenue: hex(PAL.violet), peau: 0xf1c7a0, cheveux: 0xe6d9ff, pantalon: 0xf2f4f7 } },
+      { id: 'dolores', nom: 'Dolores, technicienne du pas de tir', x: TERRE.x + 3, z: TERRE.z + 6, rayon: 4, hologramme: false, couleurs: { tenue: 0xff8a1f, peau: 0xb07850, cheveux: 0x1d1a16, chapeau: 0xf2f4f7 } },
+      { id: 'malik', nom: 'Malik, journaliste', x: TERRE.x - 6, z: TERRE.z + 7, rayon: 4, hologramme: false, couleurs: { tenue: 0x2a5aa8, peau: 0xd9a77a, cheveux: 0x2a1a12, pantalon: 0x2a2d33 } },
+      { id: 'touristeTerre', nom: 'Un touriste', x: TERRE.x + 11, z: TERRE.z + 9, rayon: 4, hologramme: false, couleurs: { tenue: 0xff3fa4, peau: 0xf1c7a0, cheveux: 0xc9a050, pantalon: 0xe8d6a8, chapeau: 0xffe03a } },
+    ];
+    const t = textesPnj as { indicesLune: Record<string, string>; indiceTerre: string; pnj: Record<string, string[]> };
+    for (const def of defs) {
+      const p = new Pnj(def);
+      this.pnjs.push(p);
+      this.scene.add(p.objet);
+      const portrait = portraitPnj(def.couleurs, def.hologramme);
+      let tour = 0;
+      this.interactifs.push({
+        get x() {
+          return p.x;
+        },
+        get z() {
+          return p.z;
+        },
+        rayon: 1.7,
+        texte: `Parler à ${def.nom.split(',')[0]}`,
+        actif: () => true,
+        agir: () => {
+          // Une réplique personnelle (sur l'époque), puis un indice selon l'avancement
+          const perso = t.pnj[def.id][tour++ % t.pnj[def.id].length];
+          const indice = def.hologramme ? t.indicesLune[etape()] : t.indiceTerre;
+          return this.jouerRepliques([
+            { qui: def.nom, texte: perso, portrait },
+            { qui: def.nom, texte: indice, portrait },
+          ]);
+        },
+      });
     }
-    const poussee = f.piloter(dt, (x, z) => this.bloque(x, z, RAYON_FUSEE, false, true));
-    this.joueur.x = f.x;
-    this.joueur.z = f.z;
-    ui.montrerInvite(null);
-    if (poussee > 0 && Math.random() < 0.6) {
-      const p = f.tuyere();
-      this.etincelles(p.x, p.y, p.z, [hex(PAL.orange), hex(PAL.jaune), 0xffffff], 1, -0.5);
-    }
+  }
+
+  /** Drones de surveillance qui patrouillent en hauteur : de la verticalité sans cacher le joueur. */
+  private creerDrones() {
+    const couleurs = [PAL.cyan, PAL.jaune, PAL.orange, PAL.cyan, PAL.magenta, PAL.vert, PAL.violet];
+    const lieux = [HUB, HUB, ...DOMES.filter((d) => d.id !== 'final')];
+    lieux.forEach((d, i) => {
+      const objet = M.drone(hex(couleurs[i % couleurs.length]));
+      this.scene.add(objet);
+      this.drones.push({ objet, x: d.cx, z: d.cy, r: d.id === 'hub' ? (i ? 13 : 6.5) : d.r * 0.55, h: 3.3 + (i % 2) * 0.4, v: (i % 2 ? -1 : 1) * (0.25 + i * 0.03), phase: i * 1.3 });
+    });
   }
 
   // ---------------------------------------------------------------- Caméra, coupoles, ciel
@@ -348,8 +501,8 @@ export class Game implements Jeu {
     this.camera.lookAt(this.cible);
     this.soleil.position.copy(this.cible).addScaledVector(new THREE.Vector3(-7, 24, 5), this.zoom);
     this.soleil.target.position.copy(this.cible);
-    // La courbure de la Lune est centrée sur le point regardé ; le ciel suit la caméra
-    COURBURE.uCentreCourbe.value.copy(this.cible);
+    // La courbure est centrée sur le point regardé (au sol) ; le ciel suit la caméra
+    COURBURE.uCentreCourbe.value.set(this.cible.x, SOL, this.cible.z);
     this.monde.ciel.position.copy(this.camera.position);
   }
 
@@ -377,21 +530,22 @@ export class Game implements Jeu {
 
   // ---------------------------------------------------------------- Collisions
 
-  /**
-   * Vrai si un cercle de rayon `r` en (x, z) touche une case bloquante ou un décor.
-   * `volant` : la mini-fusée survole le cratère. `sansFusee` : ignore la fusée garée (pour en descendre).
-   */
-  private bloque(x: number, z: number, r: number, sansFusee = false, volant = false) {
+  /** Vrai si un cercle de rayon `r` en (x, z) touche une case bloquante, un décor ou la fusée. */
+  private bloque(x: number, z: number, r: number) {
+    if (Math.hypot(x - this.lanceur.pad.x, z - this.lanceur.pad.z) < r + 1.3) return true;
+    if (x > TERRE.x - 200) {
+      // Sur Terre : une zone rectangulaire autour du pas de tir
+      if (Math.abs(x - TERRE.x) > TERRE.demi - r || Math.abs(z - TERRE.z) > TERRE.demi - r) return true;
+      if (this.terre.rectangles.some((b) => x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1)) return true;
+      return this.terre.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r);
+    }
     for (let ty = Math.floor(z - r); ty <= Math.floor(z + r); ty++) {
       for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
         const n = this.carte.nature[ty]?.[tx];
-        if (n === undefined || n === Nature.Vide || n === Nature.Mur || n === Nature.Porte) return true;
-        if (n === Nature.Gouffre && !volant) return true;
+        if (n === undefined || n === Nature.Vide || n === Nature.Mur || n === Nature.Porte || n === Nature.Gouffre) return true;
       }
     }
-    if (this.monde.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r)) return true;
-    const f = this.fusee;
-    return !!f && !f.pilotee && !sansFusee && Math.hypot(x - f.x, z - f.z) < r + 0.5;
+    return this.monde.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r);
   }
 
   surGouffre(x: number, z: number, r = RAYON_JOUEUR) {
@@ -429,10 +583,8 @@ export class Game implements Jeu {
   }
 
   majCommandes() {
-    if (this.enVol) return ui.majCommandes(['ZQSD : piloter', 'Espace : turbo', 'F : descendre'], true);
     const extra = ['Molette : zoom'];
-    if (progression.a('fusee')) extra.push('F : mini-fusée');
-    if (progression.a('teleporteur')) extra.push('Clic : se téléporter');
+    if (progression.a('teleporteur') && !this.surTerre) extra.push('Clic : se téléporter');
     ui.majCommandes(extra);
   }
 
@@ -460,7 +612,12 @@ export class Game implements Jeu {
 
   /** Joue un dialogue (fichiers JSON) et exécute ses actions. */
   async jouer(id: string) {
-    await ui.dialogue(dialogue(id), (action) => this.executerAction(action));
+    await this.jouerRepliques(dialogue(id));
+  }
+
+  /** Joue une suite de répliques construite à la volée (PNJ). */
+  async jouerRepliques(repliques: Replique[]) {
+    await ui.dialogue(repliques, (action) => this.executerAction(action));
     this.attendreRelache = true;
   }
 
@@ -488,7 +645,7 @@ export class Game implements Jeu {
       });
     }
     const cr = this.carte.cratere;
-    this.interactifs.push({ x: cr.x, z: cr.z, rayon: cr.r + 1.8, texte: 'Examiner le cratère', actif: () => !progression.a('fusee'), agir: () => this.jouer('gouffre-2026') });
+    this.interactifs.push({ x: cr.x, z: cr.z, rayon: cr.r + 1.8, texte: 'Examiner le cratère', actif: () => !progression.a('ia'), agir: () => this.jouer('gouffre-2026') });
   }
 
   /** Ouvre une porte : la caméra la montre, elle s'enfonce dans le sol dans une gerbe d'étincelles. */
@@ -584,7 +741,7 @@ export class Game implements Jeu {
   // ---------------------------------------------------------------- Outils de test
 
   private positionDepart() {
-    // Départ au centre du hub, sur le socle d'arrivée ; ?zone=2016 permet de démarrer dans un dôme
+    // Départ sur le socle d'arrivée du hub ; ?zone=2016 permet de démarrer dans un dôme
     const d = [HUB, ...DOMES].find((dd) => dd.id === params.get('zone')) ?? HUB;
     return { x: d.cx, z: d.cy + (d === HUB ? DEPART_HUB : 3) };
   }

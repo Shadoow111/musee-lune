@@ -18,7 +18,8 @@ export function installer(jeu: Jeu) {
   const couleurs = [PAL.magenta, PAL.violet, PAL.cyan, PAL.magenta].map(hex);
   [[-5, -3], [5, -3], [-5, 3], [5, 3]].forEach(([dx, dz], i) => decorer(jeu, '2026', M.baie(couleurs[i]), dx, dz, 0.45, dx < 0 ? Math.PI / 2 : -Math.PI / 2));
 
-  [[-2.5, 4.5, 0], [2.5, 4.5, 0], [-6, -1, Math.PI / 2]].forEach(([dx, dz, r], i) => decorer(jeu, '2026', M.bureau(i % 2 ? hex(PAL.cyan) : hex(PAL.magenta)), dx, dz, 0.55, r));
+  [[6, 0.3, -Math.PI / 2], [-6, -1, Math.PI / 2]].forEach(([dx, dz, r], i) => decorer(jeu, '2026', M.bureau(i % 2 ? hex(PAL.cyan) : hex(PAL.magenta)), dx, dz, 0.55, r));
+  decorer(jeu, '2026', M.plateforme(), 0, 4.5); // la fusée peut se poser ici, de l'autre côté du cratère
   decorer(jeu, '2026', M.colonneServeurs(), 3.5, -6, 0.5);
 
   // Écrans holographiques qui flottent autour du cœur
