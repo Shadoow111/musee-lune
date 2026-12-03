@@ -90,3 +90,27 @@ export const PORTRAITS = {
   surprise: anthica('surprise'),
 };
 export type Portrait = keyof typeof PORTRAITS;
+
+const cachePnj = new Map<string, string>();
+const css = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+
+/** Portrait d'un PNJ à partir de ses couleurs (bleuté s'il s'agit d'un hologramme). */
+export function portraitPnj(c: { tenue: number; peau: number; cheveux: number; chapeau?: number }, hologramme: boolean) {
+  const cle = JSON.stringify(c) + hologramme;
+  if (!cachePnj.has(cle)) {
+    cachePnj.set(cle, canvas((x) => {
+      if (hologramme) fondHolo(x);
+      else px(x, 0, 0, 32, 32, '#8fc7ff');
+      px(x, 9, 5, 14, 5, css(c.chapeau ?? c.cheveux));
+      px(x, 8, 8, 16, 4, css(c.cheveux));
+      px(x, 10, 10, 12, 13, css(c.peau));
+      px(x, 13, 15, 2, 2, '#1b1b22');
+      px(x, 18, 15, 2, 2, '#1b1b22');
+      px(x, 14, 20, 5, 1, '#6b3a2a');
+      px(x, 13, 23, 6, 3, css(c.peau));
+      px(x, 7, 26, 18, 6, css(c.tenue));
+      if (hologramme) for (let y = 1; y < 32; y += 3) px(x, 0, y, 32, 1, 'rgba(111,211,255,0.18)');
+    }));
+  }
+  return cachePnj.get(cle)!;
+}

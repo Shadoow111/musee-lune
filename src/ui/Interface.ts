@@ -105,6 +105,74 @@ class Interface {
     });
   }
 
+  /** Petite fenêtre de choix (destinations de la fusée). Renvoie l'id choisi, ou null (Échap). */
+  choix(titre: string, options: { id: string; texte: string }[]) {
+    this.enDialogue = true;
+    const boite = document.createElement('div');
+    boite.className = 'choix';
+    boite.setAttribute('role', 'dialog');
+    boite.setAttribute('aria-label', titre);
+    boite.innerHTML = `<p>${titre}</p>`;
+    return new Promise<string | null>((fin) => {
+      const finir = (id: string | null) => {
+        removeEventListener('keydown', clavier, true);
+        boite.remove();
+        this.enDialogue = false;
+        fin(id);
+      };
+      const boutons = options.map((o) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = o.texte;
+        b.addEventListener('click', () => finir(o.id));
+        return b;
+      });
+      const annuler = document.createElement('button');
+      annuler.type = 'button';
+      annuler.className = 'annuler';
+      annuler.textContent = 'Rester ici (Échap)';
+      annuler.addEventListener('click', () => finir(null));
+      boite.append(...boutons, annuler);
+      // Flèches pour se déplacer dans la liste, Entrée ou E pour valider, Échap pour annuler
+      let i = 0;
+      const tous = [...boutons, annuler];
+      const clavier = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') finir(null);
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.code === 'KeyS' || e.code === 'KeyW') {
+          i = (i + (e.key === 'ArrowDown' || e.code === 'KeyS' ? 1 : tous.length - 1)) % tous.length;
+          tous[i].focus();
+        } else if (e.code === 'KeyE' || e.key === 'Enter') tous[i].click();
+        else return;
+        e.preventDefault();
+        e.stopPropagation();
+      };
+      addEventListener('keydown', clavier, true);
+      this.racine.append(boite);
+      boutons[0]?.focus();
+    });
+  }
+
+  /** Écran de voyage : fondu au noir, étoiles qui défilent, `milieu()` appelé dans le noir, puis retour. */
+  transition(texte: string, milieu: () => void) {
+    const voile = document.createElement('div');
+    voile.className = 'voyage';
+    voile.innerHTML = `<p>${texte}</p>`;
+    this.racine.append(voile);
+    return new Promise<void>((fin) => {
+      requestAnimationFrame(() => voile.classList.add('visible'));
+      setTimeout(() => {
+        milieu();
+        setTimeout(() => {
+          voile.classList.remove('visible');
+          setTimeout(() => {
+            voile.remove();
+            fin();
+          }, 650);
+        }, 1600);
+      }, 700);
+    });
+  }
+
   /** Écran de fin (retour en 2026). « Rejouer » efface la sauvegarde. */
   ecranFin() {
     this.enDialogue = true;
@@ -121,6 +189,7 @@ class Interface {
     fin.querySelector('button')!.addEventListener('click', () => {
       try {
         localStorage.removeItem('musee-lune-sauvegarde-v1');
+        localStorage.removeItem('musee-lune-pad');
       } catch {
         /* rien à effacer */
       }
@@ -146,8 +215,11 @@ class Interface {
     for (const r of repliques) {
       this.boite.classList.toggle('anthica', r.qui === 'Anthica');
       this.nom.textContent = r.qui;
-      const p: Portrait = r.qui === 'Système' ? 'systeme' : (r.humeur ?? (progression.a('ia') ? 'neutre' : 'signal'));
-      this.portrait.src = PORTRAITS[p];
+      if (r.portrait) this.portrait.src = r.portrait;
+      else {
+        const p: Portrait = r.qui === 'Système' ? 'systeme' : (r.humeur ?? (progression.a('ia') ? 'neutre' : 'signal'));
+        this.portrait.src = PORTRAITS[p];
+      }
       await this.ecrire(r.texte);
       if (r.action) {
         // La boîte s'efface pendant l'action (ex. : la caméra montre la porte qui s'ouvre).

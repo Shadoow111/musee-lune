@@ -1,0 +1,56 @@
+{
+  "indicesLune": {
+    "debut": "Le téléphone du dôme 2006 sonne depuis des années. Quelqu’un devrait décrocher, non ?",
+    "fusee": "La porte du dôme 2016 s’est rouverte ! La fusée qui dort là-bas vole encore, il paraît.",
+    "cratere": "Un cratère coupe le couloir de l’est. À pied, impossible. Mais la fusée du dôme 2016 sait se poser dans le dôme 2026.",
+    "ia": "Le dôme 2036 a une porte blindée. Seule la gérante a l’empreinte. La gérante… ou ce qu’il en reste.",
+    "puce": "Au fond du dôme 2036, une puce pense plus vite que nous tous réunis. Va la voir.",
+    "code": "La porte du dôme 2046 demande un code. Une puce quantique adore ce genre de devinette.",
+    "casque": "Le dôme 2046 garde un casque qui fait disparaître les gens. Pour les faire réapparaître un peu plus loin.",
+    "final": "Le dôme isolé, à l’ouest… On dit qu’il y a une porte vers chez toi. Dézoome à la molette, et vise bien.",
+    "fin": "Tu es encore là ? Le portail du dôme isolé t’attend."
+  },
+  "indiceTerre": "La fusée te ramène quand tu veux : monte dedans et choisis la Lune.",
+  "pnj": {
+    "margot": [
+      "Bienvenue au Musée des Réussites ! Nous sommes le 3 décembre 2046. Enfin, c’était le cas quand on m’a enregistrée.",
+      "Je suis un enregistrement. Je refais la même visite guidée depuis vingt ans. Le public se fait rare.",
+      "Conseil de guide : commencez par 2006 et remontez le temps. C’est plus logique. Et plus joli."
+    ],
+    "sacha": [
+      "Mon papa dit qu’avant, les téléphones avaient des boutons. N’importe quoi.",
+      "En 2046, on apprend la téléportation à l’école. J’ai eu 12 sur 20. Je suis arrivé dans un placard.",
+      "T’as une tenue bizarre. On dirait les astronautes des vieux livres de 2026."
+    ],
+    "okafor": [
+      "Fascinant. D’après les coutures, votre combinaison date de 2026. Vous êtes perdu dans le temps ?",
+      "Entre 2006 et 2046, nous avons appris une chose : les grandes inventions commencent toutes par « et si ? ».",
+      "Les horloges de la base affichent 2046. Votre montre, elle, dit quoi ?"
+    ],
+    "ines": [
+      "Les serveurs tournent encore. Personne ne sait vraiment ce qu’ils calculent. Moi non plus.",
+      "J’ai installé le premier module d’IA de la base. Il disait « bonjour » à tout le monde. Même aux portes.",
+      "On est en 2046 ici, mais ces machines-là viennent toutes de ton époque. Elles ont bien vieilli."
+    ],
+    "touriste2046": [
+      "Je me suis téléporté ici pour les vacances. Mes bagages, eux, sont restés à Lyon.",
+      "En 2046, tout le monde a un casque téléporteur. Plus personne ne marche. Les escaliers sont devenus des musées.",
+      "Ce dôme, c’est mon époque. Tout le reste du musée, c’est de l’archéologie."
+    ],
+    "dolores": [
+      "Bienvenue à Cap Canaveral. On est le 3 décembre 2026, il fait 24 degrés, et une fusée vient de se poser sur mon pas de tir sans prévenir.",
+      "Ce modèle-là n’existe pas encore. Pas avant vingt ans, je dirais. D’où tu sors ça ?",
+      "Ici, en 2026, on récupère déjà les premiers étages. Toi, tu récupères des fusées entières. Respect."
+    ],
+    "malik": [
+      "Malik, journaliste. Une fusée tombée du ciel avec un passager en combinaison bizarre ? C’est ma une de demain.",
+      "Ce soir, en France, des étudiants codent toute la nuit. La Nuit de l’Info, ça s’appelle. Tu ne devrais pas y être ?",
+      "Tu dis que tu viens d’un musée sur la Lune, en 2046 ? Je note. Je ne publie pas. Mais je note."
+    ],
+    "touristeTerre": [
+      "Je suis venu voir un lancement. Je n’avais pas prévu un atterrissage.",
+      "Ma fille veut devenir astronaute. Je vais lui dire que j’en ai vu un. Un vrai, avec un casque et tout.",
+      "On m’a dit que la Lune serait habitée dans vingt ans. Tu confirmes ?"
+    ]
+  }
+}
