@@ -1,7 +1,7 @@
 // Transforme la description géométrique (mapData) en grille logique :
 // sol des dômes, couloirs, parois de verre, portes et gouffre. Le rendu 3D lit cette grille.
 
-import { CARTE, DOMES, HUB, LARGEUR_COULOIR, GOUFFRE, type Dome } from './mapData';
+import { CARTE, DOMES, HUB, LARGEUR_COULOIR, CRATERE_METEORITE, type Dome } from './mapData';
 
 export enum Nature { Vide, Sol, Couloir, Mur, Porte, Gouffre }
 
@@ -13,6 +13,7 @@ export interface Carte {
   bord: boolean[][]; // case de sol au bord d'un dôme (lumières colorées)
   portes: Record<string, [number, number][]>; // id du dôme -> cases de la porte
   gouffre: [number, number][];
+  cratere: { x: number; z: number; r: number; rayonEn: (angle: number) => number };
 }
 
 export const marchable = (n: Nature) => n === Nature.Sol || n === Nature.Couloir || n === Nature.Porte || n === Nature.Gouffre;
@@ -66,10 +67,6 @@ export function construireCarte(): Carte {
           nature[y][x] = Nature.Porte;
           portes[d.id].push([x, y]);
         }
-        if (d.gouffre && p.s >= HUB.r + GOUFFRE.debut && p.s <= HUB.r + GOUFFRE.fin) {
-          nature[y][x] = Nature.Gouffre;
-          gouffre.push([x, y]);
-        }
       }
     }
   }
@@ -90,5 +87,26 @@ export function construireCarte(): Carte {
     }
   }
 
-  return { largeur, hauteur, nature, zone, bord, portes, gouffre };
+  // 4. Le cratère de météorite : il a traversé le couloir de 2026, parois comprises.
+  //    Bord irrégulier : le rayon varie avec l'angle (somme de sinusoïdes).
+  const dc = DOMES.find((d) => d.gouffre)!;
+  const long = Math.hypot(dc.cx - HUB.cx, dc.cy - HUB.cy);
+  const s0 = HUB.r + CRATERE_METEORITE.distance;
+  const cratere = {
+    x: HUB.cx + ((dc.cx - HUB.cx) / long) * s0,
+    z: HUB.cy + ((dc.cy - HUB.cy) / long) * s0,
+    r: CRATERE_METEORITE.rayon,
+    rayonEn: (a: number) => CRATERE_METEORITE.rayon * (1 + 0.14 * Math.sin(3 * a + 1) + 0.09 * Math.sin(5 * a + 2.3) + 0.06 * Math.sin(9 * a)),
+  };
+  for (let y = 0; y < hauteur; y++) {
+    for (let x = 0; x < largeur; x++) {
+      const dx = x + 0.5 - cratere.x, dz = y + 0.5 - cratere.z;
+      if (Math.hypot(dx, dz) > cratere.rayonEn(Math.atan2(dz, dx))) continue;
+      nature[y][x] = Nature.Gouffre;
+      zone[y][x] = `couloir-${dc.id}`;
+      gouffre.push([x, y]);
+    }
+  }
+
+  return { largeur, hauteur, nature, zone, bord, portes, gouffre, cratere };
 }

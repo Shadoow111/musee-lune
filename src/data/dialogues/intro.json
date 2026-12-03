@@ -1,7 +1,7 @@
 {
   "intro": [
-    { "qui": "Système", "texte": "Base lunaire Séléné. Musée des Réussites de l’Humanité, collections 2006 à 2046." },
-    { "qui": "Système", "texte": "Alimentation de secours active. Plusieurs portes de la base sont verrouillées." },
-    { "qui": "Système", "texte": "Un signal faible provient du dôme 2006, au nord-ouest du hub." }
+    { "qui": "Système", "texte": "Arrivée détectée. Bienvenue à Séléné, le Musée des Réussites de l’Humanité." },
+    { "qui": "Système", "texte": "Le musée est fermé depuis 2046. Le musée vous remercie quand même de votre visite." },
+    { "qui": "Système", "texte": "Un téléphone sonne dans le dôme 2006, au nord-ouest. Il sonne depuis un certain temps." }
   ]
 }

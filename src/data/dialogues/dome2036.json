@@ -1,18 +1,18 @@
 {
   "porte-2036-anthica": [
-    { "qui": "Anthica", "texte": "Laisse-moi faire. Cette porte reconnaît encore la gérante… enfin, j’espère." },
-    { "qui": "Anthica", "texte": "Je pose ma main sur le lecteur…", "action": "empreinte" },
-    { "qui": "Anthica", "texte": "Accès accordé ! Mon empreinte est holographique, mais la porte n’y a vu que du feu. Je suis plutôt fière de moi.", "action": "objectif:Explorer le dôme 2036." }
+    { "qui": "Anthica", "texte": "Laisse-moi faire. Je suis la gérante. Enfin, son hologramme. Ça devrait compter." },
+    { "qui": "Anthica", "texte": "Main sur le lecteur…", "action": "empreinte" },
+    { "qui": "Anthica", "humeur": "joie", "texte": "Accès accordé ! Le lecteur n’a pas remarqué que ma main est en lumière. Personne ne remarque jamais.", "action": "objectif:Visiter le dôme 2036." }
   ],
   "puce": [
-    { "qui": "Système", "texte": "Dans la vitrine, un cerveau de verre est relié par des fils de lumière à une minuscule puce verte." },
-    { "qui": "Anthica", "texte": "Celle-là, je l’adore ! Attention : c’est un souvenir du futur. Pour toi, en 2026, elle n’existe pas encore." },
-    { "qui": "Anthica", "texte": "C’est une puce quantique neuronale. Elle permet d’explorer des milliers de possibilités en même temps, simplement en y pensant." },
-    { "qui": "Anthica", "texte": "Elle a d’abord servi à soigner : redonner la parole, piloter une prothèse. Et ses créateurs ont imposé une règle stricte : la pensée de chacun reste privée." },
-    { "qui": "Anthica", "texte": "Il reste un modèle de démonstration, à porter sur le casque, sans implantation. Prends-le ! La porte du dôme 2046 est protégée par un mot de passe, et cette puce peut le calculer.", "action": "flag:puce" },
-    { "qui": "Système", "texte": "Puce quantique obtenue.", "action": "objectif:Ouvrir la porte à code du dôme 2046 (au sud-ouest du hub)." }
+    { "qui": "Système", "texte": "Un cerveau sous verre, relié à une puce verte. Il a l’air de réfléchir très fort." },
+    { "qui": "Anthica", "humeur": "surprise", "texte": "Souvenir du futur, 2036. Chez toi, ça n’existe pas encore. Ne le dis à personne." },
+    { "qui": "Anthica", "texte": "Une puce quantique neuronale. Elle explore des milliers de possibilités à la fois. Moi j’en explore deux, et je me trompe une fois sur trois." },
+    { "qui": "Anthica", "texte": "Elle a d’abord servi à soigner : rendre la parole, piloter une prothèse. Avec une règle d’or : la pensée reste privée." },
+    { "qui": "Anthica", "humeur": "joie", "texte": "Il reste un modèle de démonstration, à clipser sur le casque. Aucune chirurgie. Prends-le : il trouvera le code de la porte 2046.", "action": "flag:puce" },
+    { "qui": "Système", "texte": "Puce quantique obtenue. Le casque pèse quatre grammes de plus.", "action": "objectif:Ouvrir la porte à code du dôme 2046 (au sud-ouest du hub)." }
   ],
   "puce-revoir": [
-    { "qui": "Anthica", "texte": "Un cerveau, une puce et une règle d’or : la pensée reste privée. J’aime bien cette époque." }
+    { "qui": "Anthica", "texte": "Un cerveau, une puce, une règle. Le reste, c’est de la chance." }
   ]
 }

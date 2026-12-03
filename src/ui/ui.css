@@ -71,6 +71,22 @@
   cursor: pointer;
   line-height: 1.45;
 }
+.dialogue {
+  padding-left: calc(var(--u) * 17) !important;
+}
+.dialogue .portrait {
+  position: absolute;
+  left: calc(var(--u) * 2);
+  top: 50%;
+  transform: translateY(-50%);
+  width: calc(var(--u) * 12.5);
+  height: calc(var(--u) * 12.5);
+  image-rendering: pixelated;
+  border: 3px solid currentColor;
+  box-shadow: 3px 3px 0 #000;
+}
+.dialogue.anthica .portrait { border-color: #6fd3ff; box-shadow: 0 0 10px #6fd3ff88, 3px 3px 0 #000; }
+.dialogue .nom { left: calc(var(--u) * 17) !important; }
 .dialogue[hidden], .invite[hidden], .message[hidden], .calcul[hidden] { display: none; }
 
 .message {

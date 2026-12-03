@@ -6,10 +6,11 @@ import * as THREE from 'three';
 import { Nature, type Carte } from '../world/MapBuilder';
 import { HUB } from '../world/mapData';
 import { SOL } from '../world/WorldRenderer';
+import { chute } from '../engine/courbure';
 
 export const PORTEE = 22; // en cases
 
-/** Cases atteignables à pied depuis le hub (le gouffre compte : on le survole avec le propulseur). */
+/** Cases atteignables à pied depuis le hub (le cratère compte : on le survole en mini-fusée). */
 function zoneAccessible(carte: Carte) {
   const vu = new Set<number>();
   const cle = (x: number, y: number) => y * carte.largeur + x;
@@ -28,7 +29,6 @@ function zoneAccessible(carte: Carte) {
 export class Teleporteur {
   private souris = new THREE.Vector2();
   private rayon = new THREE.Raycaster();
-  private plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SOL);
   private visee = new THREE.Vector3();
   private aViser = false;
   private recharge = 0;
@@ -66,6 +66,24 @@ export class Teleporteur {
     this.accessible = null;
   }
 
+  /**
+   * Le sol est courbé (voir engine/courbure.ts) : on avance le long du rayon de la souris
+   * jusqu'à passer sous la surface courbée, puis on affine par dichotomie.
+   */
+  private viserSol() {
+    const r = this.rayon.ray, p = new THREE.Vector3();
+    const dessous = (t: number) => r.at(t, p).y < SOL - chute(p.x, p.z);
+    let avant = 0;
+    for (let t = 1; t < 400; t += 1) {
+      if (!dessous(t)) { avant = t; continue; }
+      let a = avant, b = t;
+      for (let i = 0; i < 12; i++) { const m = (a + b) / 2; if (dessous(m)) b = m; else a = m; }
+      r.at(b, this.visee);
+      return true;
+    }
+    return false;
+  }
+
   /** Raison du refus, ou null si la destination est valide. */
   private refus(x: number, z: number, joueur: { x: number; z: number }) {
     const tx = Math.floor(x), ty = Math.floor(z);
@@ -88,7 +106,7 @@ export class Teleporteur {
       return;
     }
     this.rayon.setFromCamera(this.souris, this.camera);
-    if (!this.rayon.ray.intersectPlane(this.plan, this.visee)) return;
+    if (!this.viserSol()) return;
     const raison = this.refus(this.visee.x, this.visee.z, joueur);
     this.marqueur.visible = true;
     this.marqueur.position.set(this.visee.x, SOL + 0.03, this.visee.z);

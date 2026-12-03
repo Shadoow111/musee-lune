@@ -9,8 +9,10 @@ import { PAL } from './world/palette';
 import { hex } from './engine/voxel';
 import { clavier } from './engine/Input';
 import { animer, attendre, lisse, majAnimations } from './engine/anim';
+import { COURBURE, courberScene } from './engine/courbure';
 import { Player, RAYON_JOUEUR } from './entities/Player';
 import { Anthica } from './entities/Anthica';
+import { MiniFusee, RAYON_FUSEE } from './entities/MiniFusee';
 import { Teleporteur } from './systems/Teleport';
 import { ui } from './ui/Interface';
 import { dialogue } from './systems/DialogueManager';
@@ -33,7 +35,7 @@ const DIALOGUE_PORTE: Record<string, () => { id: string; texte: string }> = {
 export class Game implements Jeu {
   private renderer = new THREE.WebGLRenderer({ antialias: true });
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(38, 1, 0.5, 400);
+  private camera = new THREE.PerspectiveCamera(38, 1, 0.5, 900);
   private soleil = new THREE.DirectionalLight(0xfff6e8, 2.1);
   private horloge = new THREE.Clock();
 
@@ -41,6 +43,7 @@ export class Game implements Jeu {
   private monde: Monde;
   joueur: Player;
   anthica: Anthica | null = null;
+  private fusee: MiniFusee | null = null;
   private teleporteur: Teleporteur;
   private interactifs: Interactif[] = [];
   private particules: Particule[] = [];
@@ -50,10 +53,12 @@ export class Game implements Jeu {
   private suivre = true;
   private secousse = 0;
   private cinematique = false;
-  private attendreRelacheE = false; // évite qu'un E qui ferme un dialogue en rouvre un autre
-  private zoom = 1; // molette : 1 (près) à 2.6 (loin), pour viser loin avec le téléporteur
+  private attendreRelache = false; // évite qu'une touche qui ferme un dialogue en rouvre un autre
+  private zoom = 1; // molette : 1 (près) à 2.6 (loin)
   private zoomCible = 1;
   private majParImage: ((dt: number, t: number) => void)[] = [];
+  private images = 0;
+  private prochaineBraise = 0;
   private fps = { images: 0, temps: 0, valeur: 0 };
 
   constructor(conteneur: HTMLElement) {
@@ -65,7 +70,7 @@ export class Game implements Jeu {
     this.renderer.toneMappingExposure = 1.05;
     conteneur.append(this.renderer.domElement);
     this.scene.background = new THREE.Color(PAL.fond);
-    this.scene.fog = new THREE.Fog(PAL.fond, 24, 46);
+    this.scene.fog = new THREE.Fog(PAL.fond, 30, 60);
 
     // ---- Lumière : ciel lunaire froid + soleil rasant qui projette des ombres
     this.scene.add(new THREE.HemisphereLight(0xb9c8ff, 0x2a2a33, 0.9));
@@ -79,7 +84,7 @@ export class Game implements Jeu {
     // ---- Monde et joueur
     this.carte = construireCarte();
     this.monde = construireMonde(this.carte);
-    this.scene.add(this.monde.racine);
+    this.scene.add(this.monde.racine, this.monde.ciel);
 
     const depart = this.positionDepart();
     this.joueur = new Player(depart.x, depart.z);
@@ -88,7 +93,7 @@ export class Game implements Jeu {
 
     this.teleporteur = new Teleporteur(
       this.renderer.domElement, this.camera, this.carte,
-      (x, z) => this.bloque(x, z, true),
+      (x, z) => this.bloque(x, z, RAYON_JOUEUR),
       (x, z) => this.teleporter(x, z),
       (raison) => ui.afficherMessage(raison),
     );
@@ -103,6 +108,7 @@ export class Game implements Jeu {
     installerDomes(this);
     this.restaurerPortes();
     this.majCommandes();
+    courberScene(this.scene);
 
     // ---- Taille de la fenêtre
     const redimensionner = () => {
@@ -116,7 +122,7 @@ export class Game implements Jeu {
     redimensionner();
 
     if (params.has('vue')) this.vueDEnsemble();
-    if (!progression.a('intro')) setTimeout(() => this.jouer('intro').then(() => progression.poser('intro')), 400);
+    if (!progression.a('intro')) setTimeout(() => this.arrivee(), 300);
 
     (window as unknown as { __jeu: Game }).__jeu = this; // pour les tests automatisés
     this.renderer.setAnimationLoop(() => this.boucle());
@@ -124,6 +130,21 @@ export class Game implements Jeu {
 
   get libre() {
     return !ui.enDialogue && !this.cinematique;
+  }
+
+  private get enVol() {
+    return !!this.fusee?.pilotee;
+  }
+
+  /** Première arrivée : le joueur se matérialise sur le socle du hub. */
+  private async arrivee() {
+    this.cinematique = true;
+    this.joueur.objet.scale.set(1, 0.01, 1);
+    for (let i = 0; i < 5; i++) this.etincelles(this.joueur.x, SOL + 0.2 + i * 0.3, this.joueur.z, [hex(PAL.cyan), 0xffffff, hex(PAL.jaune)], 4, 0.6);
+    await animer(0.9, (k) => this.joueur.objet.scale.set(1, lisse(k), 1));
+    this.cinematique = false;
+    await this.jouer('intro');
+    progression.poser('intro');
   }
 
   // ---------------------------------------------------------------- Boucle
@@ -135,40 +156,116 @@ export class Game implements Jeu {
     this.majParticules(dt);
     this.majParImage.forEach((f) => f(dt, t));
 
-    // Hologramme du hub : la petite lune tourne et flotte
+    // Hologramme du hub : la petite lune tourne et flotte au-dessus du socle d'arrivée
     this.monde.astreHolo.rotation.y += dt * 0.6;
-    this.monde.astreHolo.position.y = 1.0 + Math.sin(t * 1.5) * 0.08;
+    this.monde.astreHolo.position.y = 3.2 + Math.sin(t * 1.5) * 0.12;
+    this.monde.terre.rotation.y += dt * 0.02;
+
+    // Braises qui montent du fond du cratère
+    if ((this.prochaineBraise -= dt) <= 0) {
+      this.prochaineBraise = 0.12;
+      const f = this.monde.fondCratere;
+      this.etincelles(f.x + (Math.random() - 0.5) * 0.8, f.y + 0.8, f.z + (Math.random() - 0.5) * 0.8, [hex(PAL.orange), 0xff5a1f, hex(PAL.jaune)], 1, 0.8);
+    }
 
     if (!this.libre) {
       this.joueur.immobile();
       ui.montrerInvite(null);
+    } else if (this.enVol) {
+      this.piloter(dt);
     } else {
-      this.joueur.update(dt, clavier.direction(), (x, z) => this.bloque(x, z));
-      if (this.attendreRelacheE && !clavier.enfoncee('KeyE')) this.attendreRelacheE = false;
-      const proche = this.interactifProche();
-      ui.montrerInvite(proche?.texte ?? null);
-      if (proche && !this.attendreRelacheE && clavier.pressee('KeyE')) proche.agir();
+      this.joueur.update(dt, clavier.direction(), (x, z) => this.bloque(x, z, RAYON_JOUEUR));
+      if (this.attendreRelache && !clavier.enfoncee('KeyE', 'KeyF')) this.attendreRelache = false;
+      this.interagir();
     }
+    this.fusee?.update(dt);
     this.anthica?.update(dt, this.joueur);
-    this.teleporteur.update(dt, this.libre && progression.a('teleporteur'), this.joueur);
+    this.teleporteur.update(dt, this.libre && !this.enVol && progression.a('teleporteur'), this.joueur);
 
     this.majCamera(dt);
     this.majCoupoles(dt);
+    if (++this.images % 20 === 0) courberScene(this.scene); // nouveaux objets (Anthica, effets…)
     this.compterFps(dt);
     this.renderer.render(this.scene, this.camera);
     clavier.finImage();
   }
 
+  /** Interactions à pied : E sur les objets, F pour monter sur la mini-fusée. */
+  private interagir() {
+    const f = this.fusee;
+    const presDeLaFusee = f && progression.a('fusee') && Math.hypot(this.joueur.x - f.x, this.joueur.z - f.z) < 1.7;
+    if (presDeLaFusee) {
+      ui.montrerInvite('Monter sur la mini-fusée', 'F');
+      if (!this.attendreRelache && clavier.pressee('KeyF')) this.monter();
+      return;
+    }
+    const proche = this.interactifProche();
+    ui.montrerInvite(proche?.texte ?? null);
+    if (proche && !this.attendreRelache && clavier.pressee('KeyE')) proche.agir();
+  }
+
+  // ---------------------------------------------------------------- Mini-fusée
+
+  garerMiniFusee(x: number, z: number, angle: number) {
+    this.fusee = new MiniFusee(x, z, angle);
+    this.scene.add(this.fusee.objet);
+  }
+
+  private async monter() {
+    const f = this.fusee!;
+    f.pilotee = true;
+    this.joueur.asseoir(true);
+    f.objet.add(this.joueur.objet);
+    this.joueur.objet.position.set(0, 0.22, -0.1);
+    this.joueur.objet.rotation.set(0, 0, 0);
+    this.majCommandes();
+    if (!progression.a('mini-fusee-vue')) {
+      progression.poser('mini-fusee-vue');
+      await this.jouer('mini-fusee');
+    }
+  }
+
+  private descendre() {
+    const f = this.fusee!;
+    if (this.surGouffre(f.x, f.z, RAYON_FUSEE)) return ui.afficherMessage('Descendre ici ? Au-dessus du cratère ? Non.');
+    // Cherche une place libre à côté de la fusée
+    const cotes = [Math.PI / 2, -Math.PI / 2, Math.PI, 0].map((a) => ({ x: f.x + Math.sin(f.angle + a) * 0.9, z: f.z + Math.cos(f.angle + a) * 0.9 }));
+    const place = cotes.find((p) => !this.bloque(p.x, p.z, RAYON_JOUEUR, true));
+    if (!place) return ui.afficherMessage('Pas la place de descendre ici.');
+    f.pilotee = false;
+    f.objet.remove(this.joueur.objet);
+    this.scene.add(this.joueur.objet);
+    this.joueur.asseoir(false);
+    this.joueur.placerEn(place.x, place.z, f.angle);
+    this.attendreRelache = true;
+    this.majCommandes();
+  }
+
+  private piloter(dt: number) {
+    const f = this.fusee!;
+    if (clavier.pressee('KeyF')) return this.descendre();
+    const poussee = f.piloter(dt, (x, z) => this.bloque(x, z, RAYON_FUSEE, false, true));
+    this.joueur.x = f.x;
+    this.joueur.z = f.z;
+    ui.montrerInvite(null);
+    if (poussee > 0 && Math.random() < 0.6) {
+      const p = f.tuyere();
+      this.etincelles(p.x, p.y, p.z, [hex(PAL.orange), hex(PAL.jaune), 0xffffff], 1, -0.5);
+    }
+  }
+
+  // ---------------------------------------------------------------- Caméra, coupoles, ciel
+
   private majCamera(dt: number) {
     if (params.has('vue')) return;
     if (this.suivre) this.cible.lerp(new THREE.Vector3(this.joueur.x, SOL, this.joueur.z), 1 - Math.exp(-dt * 8));
-    // Zoom : on recule la caméra, et le brouillard et la zone d'ombres s'élargissent d'autant
+    // Zoom : la caméra recule ; brouillard et zone d'ombres s'élargissent d'autant
     const avant = this.zoom;
     this.zoom += (this.zoomCible - this.zoom) * (1 - Math.exp(-dt * 8));
     if (Math.abs(avant - this.zoom) > 1e-4) {
       const fog = this.scene.fog as THREE.Fog;
-      fog.near = 24 * this.zoom;
-      fog.far = 46 * this.zoom;
+      fog.near = 30 * this.zoom;
+      fog.far = 60 * this.zoom;
       const o = this.soleil.shadow.camera;
       o.left = o.bottom = -20 * this.zoom;
       o.right = o.top = 20 * this.zoom;
@@ -179,9 +276,11 @@ export class Game implements Jeu {
     const s = this.secousse * 0.6;
     this.camera.position.copy(this.cible).addScaledVector(DECALAGE_CAMERA, this.zoom).add(new THREE.Vector3((Math.random() - 0.5) * s, 0, (Math.random() - 0.5) * s));
     this.camera.lookAt(this.cible);
-    // Le soleil (et sa zone d'ombres) suit la caméra
     this.soleil.position.copy(this.cible).addScaledVector(new THREE.Vector3(-7, 24, 5), this.zoom);
     this.soleil.target.position.copy(this.cible);
+    // La courbure de la Lune est centrée sur le point regardé ; le ciel suit la caméra
+    COURBURE.uCentreCourbe.value.copy(this.cible);
+    this.monde.ciel.position.copy(this.camera.position);
   }
 
   /** La coupole du dôme où se trouve le joueur s'efface pour ne pas gêner la vue. */
@@ -209,24 +308,23 @@ export class Game implements Jeu {
   // ---------------------------------------------------------------- Collisions
 
   /**
-   * Vrai si un cercle de rayon RAYON_JOUEUR en (x, z) touche une case bloquante ou un décor.
-   * Le gouffre ne bloque pas quand le propulseur est allumé (sauf pour la téléportation : `strict`).
+   * Vrai si un cercle de rayon `r` en (x, z) touche une case bloquante ou un décor.
+   * `volant` : la mini-fusée survole le cratère. `sansFusee` : ignore la fusée garée (pour en descendre).
    */
-  private bloque(x: number, z: number, strict = false) {
-    const r = RAYON_JOUEUR;
-    const gouffreLibre = this.joueur.propulseurActif && !strict;
+  private bloque(x: number, z: number, r: number, sansFusee = false, volant = false) {
     for (let ty = Math.floor(z - r); ty <= Math.floor(z + r); ty++) {
       for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
         const n = this.carte.nature[ty]?.[tx];
         if (n === undefined || n === Nature.Vide || n === Nature.Mur || n === Nature.Porte) return true;
-        if (n === Nature.Gouffre && !gouffreLibre) return true;
+        if (n === Nature.Gouffre && !volant) return true;
       }
     }
-    return this.monde.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r);
+    if (this.monde.obstacles.some((o) => Math.hypot(x - o.x, z - o.z) < r + o.r)) return true;
+    const f = this.fusee;
+    return !!f && !f.pilotee && !sansFusee && Math.hypot(x - f.x, z - f.z) < r + 0.5;
   }
 
-  surGouffre(x: number, z: number) {
-    const r = RAYON_JOUEUR;
+  surGouffre(x: number, z: number, r = RAYON_JOUEUR) {
     for (let ty = Math.floor(z - r); ty <= Math.floor(z + r); ty++)
       for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) if (this.carte.nature[ty]?.[tx] === Nature.Gouffre) return true;
     return false;
@@ -261,8 +359,9 @@ export class Game implements Jeu {
   }
 
   majCommandes() {
+    if (this.enVol) return ui.majCommandes(['Z / S : accélérer, freiner', 'Q / D : tourner', 'Espace : turbo', 'F : descendre'], true);
     const extra = ['Molette : zoom'];
-    if (progression.a('fusee')) extra.push('F : propulseur');
+    if (progression.a('fusee')) extra.push('F : mini-fusée');
     if (progression.a('teleporteur')) extra.push('Clic : se téléporter');
     ui.majCommandes(extra);
   }
@@ -292,7 +391,7 @@ export class Game implements Jeu {
   /** Joue un dialogue (fichiers JSON) et exécute ses actions. */
   async jouer(id: string) {
     await ui.dialogue(dialogue(id), (action) => this.executerAction(action));
-    this.attendreRelacheE = true;
+    this.attendreRelache = true;
   }
 
   private async executerAction(action: string) {
@@ -302,9 +401,10 @@ export class Game implements Jeu {
     else if (type === 'flag') progression.poser(valeur);
     else if (type === 'objectif') progression.objectif = valeur;
     for (const f of this.actions.get(type) ?? []) await f(valeur); // actions ajoutées par les dômes
+    if (type === 'flag') this.majCommandes();
   }
 
-  /** Portes verrouillées et gouffre : ils expliquent pourquoi on ne passe pas, ou s'ouvrent si on a ce qu'il faut. */
+  /** Portes verrouillées et cratère : ils expliquent pourquoi on ne passe pas, ou s'ouvrent si on a ce qu'il faut. */
   private creerObstaclesParlants() {
     for (const [id, cases] of Object.entries(this.carte.portes)) {
       const c = this.centreDe(cases);
@@ -317,8 +417,8 @@ export class Game implements Jeu {
         agir: () => this.jouer(DIALOGUE_PORTE[id]().id),
       });
     }
-    const g = this.centreDe(this.carte.gouffre);
-    this.interactifs.push({ ...g, rayon: 2.8, texte: 'Examiner le gouffre', actif: () => !progression.a('fusee'), agir: () => this.jouer('gouffre-2026') });
+    const cr = this.carte.cratere;
+    this.interactifs.push({ x: cr.x, z: cr.z, rayon: cr.r + 1.8, texte: 'Examiner le cratère', actif: () => !progression.a('fusee'), agir: () => this.jouer('gouffre-2026') });
   }
 
   /** Ouvre une porte : la caméra la montre, elle s'enfonce dans le sol dans une gerbe d'étincelles. */
@@ -385,11 +485,12 @@ export class Game implements Jeu {
     for (let i = 0; i < nombre; i++) {
       const mesh = new THREE.Mesh(Game.cubeParticule, new THREE.MeshBasicMaterial({ color: couleurs[i % couleurs.length], toneMapped: false }));
       mesh.position.set(x, y, z);
+      courberScene(mesh);
       this.scene.add(mesh);
-      const etale = vy < 0 ? 0.6 : 3;
+      const etale = vy < 0 ? 0.6 : vy < 1 ? 0.8 : 3;
       this.particules.push({
         mesh,
-        v: new THREE.Vector3((Math.random() - 0.5) * etale, vy + Math.random() * 2.5 * Math.sign(vy || 1), (Math.random() - 0.5) * etale),
+        v: new THREE.Vector3((Math.random() - 0.5) * etale, vy + Math.random() * 2.5 * Math.sign(vy || 1) * (vy < 1 && vy > 0 ? 0.3 : 1), (Math.random() - 0.5) * etale),
         vie: vy < 0 ? 0.35 : 0.9 + Math.random() * 0.4,
       });
     }
@@ -413,14 +514,15 @@ export class Game implements Jeu {
   // ---------------------------------------------------------------- Outils de test
 
   private positionDepart() {
-    // ?zone=2016 permet de démarrer dans un dôme
+    // Départ au centre du hub, sur le socle d'arrivée ; ?zone=2016 permet de démarrer dans un dôme
     const d = [HUB, ...DOMES].find((dd) => dd.id === params.get('zone')) ?? HUB;
-    return { x: d.cx, z: d.cy + (d === HUB ? 4 : 3) };
+    return { x: d.cx, z: d.cy + (d === HUB ? 0 : 3) };
   }
 
   /** ?vue : toute la base vue de haut. */
   private vueDEnsemble() {
     this.scene.fog = null;
+    COURBURE.uCourbure.value = 0;
     const c = new THREE.Vector3(this.carte.largeur / 2, 0, this.carte.hauteur / 2);
     this.camera.position.set(c.x, 125, c.z + 55);
     this.camera.lookAt(c);

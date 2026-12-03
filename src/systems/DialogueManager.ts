@@ -21,6 +21,7 @@ export interface Replique {
   qui: Locuteur;
   texte: string;
   action?: string;
+  humeur?: 'neutre' | 'joie' | 'surprise'; // portrait d'Anthica (une fois matérialisée)
 }
 
 const DIALOGUES: Record<string, Replique[]> = { ...intro, ...dome2006, ...dome2016, ...dome2026, ...dome2036, ...dome2046, ...portes } as Record<string, Replique[]>;
