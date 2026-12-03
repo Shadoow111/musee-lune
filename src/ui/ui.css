@@ -246,3 +246,26 @@
 .voyage p { color: #f2f4f7; font-size: 1em; text-align: center; max-width: 70%; }
 @keyframes defile { to { background-position: -300px 0; } }
 @media (prefers-reduced-motion: reduce) { .voyage { animation: none; } }
+
+/* Le fond du cratère : 10 secondes de piste de danse */
+.rickroll {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  background: #07080f;
+  pointer-events: auto;
+  animation: entree-rick 0.4s ease-out;
+}
+.rickroll.sortie { opacity: 0; transition: opacity 0.5s; }
+.rickroll canvas { width: min(70%, calc(var(--u) * 70)); image-rendering: pixelated; border: 4px solid #cad3de; box-shadow: 0 0 0 3px #07080f, 6px 6px 0 3px #000; }
+.rickroll .titre { margin: 0.2em 0 0; font-size: 2.4em; letter-spacing: 0.08em; text-shadow: 4px 4px 0 #000, -2px -2px 0 #000; }
+.rickroll .sous { margin: 0; font-size: 0.85em; color: #dff4ff; }
+.rickroll .barre { width: min(60%, calc(var(--u) * 60)); height: 0.5em; background: #1c2230; border: 2px solid #59626c; }
+.rickroll .barre::before { content: ''; display: block; height: 100%; width: var(--avance, 0%); background: #ffe03a; }
+.rickroll .aide { margin: 0; font-size: 0.65em; color: #7d8590; }
+@keyframes entree-rick { from { transform: scale(1.15); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rickroll { animation: none; } }
