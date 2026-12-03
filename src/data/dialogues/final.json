@@ -1,0 +1,13 @@
+{
+  "final-arrivee": [
+    { "qui": "Anthica", "humeur": "surprise", "texte": "Oh. C’est donc ça, le dôme fermé. Un portail." },
+    { "qui": "Anthica", "texte": "Il est réglé sur le 3 décembre 2026, 16 h 39. L’heure exacte où tu es parti." },
+    { "qui": "Anthica", "humeur": "neutre", "texte": "Tu as vu ce que l’Humanité va réussir. Maintenant, il faut quelqu’un pour le faire. Là-bas." },
+    { "qui": "Système", "texte": "Approchez du portail pour rentrer.", "action": "objectif:Traverser le portail pour rentrer en 2026." }
+  ],
+  "final-depart": [
+    { "qui": "Anthica", "texte": "Moi, je reste. Quelqu’un doit garder le musée. Et puis, je n’ai pas de passeport." },
+    { "qui": "Anthica", "humeur": "joie", "texte": "Construis-le bien, ce futur. Et passe me voir en 2046. J’aurai fait le ménage." },
+    { "qui": "Anthica", "humeur": "neutre", "texte": "Au revoir, visiteur. Merci d’être venu.", "action": "fin" }
+  ]
+}

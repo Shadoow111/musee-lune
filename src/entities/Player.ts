@@ -14,6 +14,7 @@ export class Player {
   private angle = 0;
   private phase = 0;
   private assise = false;
+  bonus = 1; // multiplicateur de vitesse (le café Litha)
 
   constructor(x: number, z: number) {
     this.modele = astronaute();
@@ -32,7 +33,7 @@ export class Player {
    * Les axes sont traités séparément : le joueur glisse le long des parois au lieu de s'y coller.
    */
   update(dt: number, dir: { x: number; z: number }, bloque: (x: number, z: number) => boolean) {
-    const v = VITESSE * dt;
+    const v = VITESSE * this.bonus * dt;
     const bouge = dir.x !== 0 || dir.z !== 0;
     if (bouge) {
       const nx = this.x + dir.x * v;

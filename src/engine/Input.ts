@@ -5,7 +5,10 @@ const enfoncees = new Set<string>();
 const pressees = new Set<string>();
 const BLOQUER = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
 
+const dansUnChamp = (e: KeyboardEvent) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
+
 addEventListener('keydown', (e) => {
+  if (dansUnChamp(e)) return; // on tape du texte : le jeu n'écoute pas
   if (BLOQUER.has(e.code)) e.preventDefault();
   if (!e.repeat) pressees.add(e.code);
   enfoncees.add(e.code);

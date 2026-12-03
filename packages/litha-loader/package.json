@@ -1,0 +1,25 @@
+{
+  "name": "litha-loader",
+  "version": "1.0.0",
+  "description": "Indicateur de chargement en fenêtre modale : une machine à café Litha Espresso remplit un verre de café. Vanilla JS, sans dépendance, accessible.",
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": ["index.js", "index.d.ts", "README.md", "LICENSE"],
+  "keywords": ["loader", "spinner", "progress", "modal", "coffee", "cafe", "litha", "espresso", "vanilla-js", "accessible"],
+  "license": "MIT",
+  "homepage": "https://shadoow111.github.io/musee-lune/litha-demo.html",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shadoow111/musee-lune.git",
+    "directory": "packages/litha-loader"
+  },
+  "sideEffects": false
+}

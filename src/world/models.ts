@@ -504,6 +504,9 @@ const POLICE: Record<string, string[]> = {
   '0': ['111', '101', '101', '101', '111'], '1': ['010', '110', '010', '010', '111'], '2': ['111', '001', '111', '100', '111'],
   '3': ['111', '001', '111', '001', '111'], '4': ['101', '101', '111', '001', '001'], '6': ['111', '100', '111', '101', '111'],
   '?': ['111', '001', '011', '000', '010'],
+  S: ['111', '100', '111', '001', '111'], E: ['111', '100', '110', '100', '111'], L: ['100', '100', '100', '100', '111'],
+  N: ['101', '111', '111', '111', '101'], I: ['111', '010', '010', '010', '111'], T: ['111', '010', '010', '010', '010'],
+  A: ['010', '101', '111', '101', '101'], H: ['101', '101', '111', '101', '101'],
 };
 
 /** Texte en voxels lumineux posé à plat au sol (lisible depuis la caméra). */
@@ -744,5 +747,119 @@ export function colonneCD() {
   const m = new Modele();
   m.mat.box(0, 0, 0, 4, 16, 4, 0x2a2d33);
   for (let y = 1; y < 15; y++) m.mat.box(1, y, 3, 3, y + 1, 4, [C.orange, C.cyan, C.magenta, C.jaune, C.vert][y % 5]);
+  return m.groupe();
+}
+
+// ---------------------------------------------------------------- Statue SÉLÉNÉ (centre du hub)
+
+/** Logo de la base : un grand croissant de lune sur un socle gravé « SELENE ». L'anneau tourne à part. */
+export function statueSelene() {
+  const socle = new Modele();
+  socle.mat.box(-9, 0, -9, 9, 6, 9, (x, y, z) => (Math.hypot(x + 0.5, z + 0.5) > 9 ? -1 : y === 5 ? 0xc9d2dc : y === 0 ? C.socle : 0xa9b4c0));
+  socle.lumiere.box(-9, 2, -9, 9, 3, 9, (x, _y, z) => (Math.abs(Math.hypot(x + 0.5, z + 0.5) - 8.6) < 0.6 ? C.jaune : -1));
+  // Nom gravé, face au sud (vers la caméra)
+  const texte = 'SELENE';
+  const g0 = -Math.floor((texte.length * 4 - 1) / 2);
+  [...texte].forEach((car, i) => POLICE[car]?.forEach((ligne, rangee) => [...ligne].forEach((b, col) => b === '1' && socle.lumiere.set(g0 + i * 4 + col, 13 - rangee, 9, C.jaune))));
+  socle.mat.box(g0 - 1, 7, 8, g0 + texte.length * 4, 15, 9, 0x2a2d33);
+  socle.mat.box(-2, 6, -2, 2, 16, 2, 0x9aa2ab);
+  const g = socle.groupe();
+
+  // Croissant : une boule dont on retire une boule décalée
+  const lune = new Modele();
+  const R = 13;
+  for (let x = -R; x <= R; x++) for (let y = -R; y <= R; y++) for (let z = -3; z <= 3; z++) {
+    if (Math.hypot(x, y) > R || Math.hypot(x - 7, y + 3) < R - 1) continue;
+    const cratere = Math.hypot(x + 8, y - 4) < 2.2 || Math.hypot(x + 4, y + 8) < 1.6 || Math.hypot(x + 10, y + 2) < 1.4;
+    lune.mat.set(x, y + R, z, cratere ? 0xcfc6a8 : Math.abs(z) === 3 ? 0xe8dfc0 : 0xfff3cf);
+  }
+  const croissant = lune.groupe();
+  croissant.position.y = 1.6;
+  croissant.rotation.z = -0.35;
+  g.add(croissant);
+
+  const anneau = new Modele();
+  for (let i = 0; i < 90; i++) {
+    const a = (i / 90) * Math.PI * 2;
+    anneau.lumiere.set(Math.round(Math.cos(a) * 17), 0, Math.round(Math.sin(a) * 17), i % 9 === 0 ? 0xffffff : C.cyan);
+  }
+  const orbite = anneau.groupe(false);
+  orbite.position.y = 2.9;
+  orbite.rotation.x = 0.45;
+  g.add(orbite);
+  return { groupe: g, orbite, croissant };
+}
+
+/** Socle d'arrivée (devant la statue). */
+export function socleArrivee() {
+  const m = new Modele();
+  m.mat.box(-8, 0, -8, 8, 1, 8, (x, _y, z) => (Math.hypot(x + 0.5, z + 0.5) > 8 ? -1 : 0x7c8792));
+  for (let a = 0; a < 48; a++) m.lumiere.set(Math.round(Math.cos((a / 48) * Math.PI * 2) * 6.5), 1, Math.round(Math.sin((a / 48) * Math.PI * 2) * 6.5), C.cyan);
+  return m.groupe();
+}
+
+// ---------------------------------------------------------------- Dôme final : le portail vers 2026
+
+export function portail() {
+  const m = new Modele();
+  m.mat.box(-16, 0, -4, 16, 3, 4, (x) => (Math.abs(x) > 13 ? C.socle : 0x8a7a50));
+  for (let a = 0; a <= 64; a++) {
+    const t = (a / 64) * Math.PI;
+    const x = Math.round(Math.cos(t) * 13), y = Math.round(Math.sin(t) * 16) + 3;
+    m.mat.box(x - 1, y - 1, -2, x + 2, y + 2, 2, 0xd4a84a);
+    if (a % 4 === 0) m.lumiere.set(x, y, 2, 0xfff2b0);
+  }
+  const g = m.groupe();
+  // Le voile lumineux du portail (animé : opacité et rotation des couleurs)
+  const voile = new THREE.Mesh(
+    new THREE.CircleGeometry(1.25, 24, 0, Math.PI),
+    new THREE.MeshBasicMaterial({ color: 0xfff2b0, transparent: true, opacity: 0.55, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }),
+  );
+  voile.scale.set(1, 1.25, 1);
+  voile.position.set(0, 0.3, 0);
+  g.add(voile);
+  return { groupe: g, voile };
+}
+
+// ---------------------------------------------------------------- Inspecteur T.U.R.I.N.G. (défi détective)
+
+/** Robot détective : imperméable beige, chapeau, loupe, œil lumineux. */
+export function inspecteur() {
+  const m = new Modele();
+  m.mat.box(-3, 0, -2, -1, 4, 1, 0x3a3d44).box(1, 0, -2, 3, 4, 1, 0x3a3d44); // jambes
+  m.mat.box(-4, 4, -3, 4, 13, 2, (x, y) => (y < 6 ? 0xa88f62 : x === 0 ? 0x8a744d : 0xc4a97a)); // imperméable
+  m.mat.box(-5, 8, -2, -4, 12, 1, 0xc4a97a).box(4, 8, -2, 5, 12, 1, 0xc4a97a); // bras
+  m.mat.box(-3, 13, -3, 3, 18, 2, 0x9aa3ae); // tête de robot
+  m.lumiere.box(-2, 15, 2, 3, 16, 3, 0xff3040); // visière rouge
+  m.mat.box(-5, 18, -5, 5, 19, 4, 0x4a3a2a).box(-3, 19, -3, 3, 22, 2, 0x4a3a2a); // chapeau
+  m.mat.box(5, 9, 0, 6, 12, 1, 0x6b5a3a); // manche de la loupe
+  m.mat.box(5, 12, -1, 8, 15, 2, 0x9aa2ab);
+  m.verre.box(6, 13, 0, 7, 14, 1, 0xcfe8ff);
+  return m.groupe();
+}
+
+/** Bureau d'interrogatoire avec sa lampe. */
+export function bureauInterrogatoire() {
+  const m = new Modele();
+  m.mat.box(0, 6, 0, 14, 7, 7, 0x5a4636).box(0, 0, 0, 1, 6, 7, 0x3a2c22).box(13, 0, 0, 14, 6, 7, 0x3a2c22);
+  m.mat.box(10, 7, 2, 11, 13, 3, 0x2a2d33).box(8, 12, 1, 12, 13, 4, 0x2a2d33);
+  m.lumiere.box(9, 11, 2, 11, 12, 3, C.jaune);
+  m.mat.box(2, 7, 2, 7, 8, 5, 0xeee6d0); // dossier
+  m.mat.box(3, 8, 3, 6, 9, 4, 0xd04040);
+  return m.groupe();
+}
+
+// ---------------------------------------------------------------- Machine Litha Espresso (défi loader)
+
+export function machineLitha() {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 12, 7, 7, 0x5a4636); // comptoir
+  m.mat.box(1, 7, 1, 11, 17, 6, (x, y) => (y === 16 ? 0xc8782a : x === 1 || x === 10 ? 0x3a3330 : 0x2b2523));
+  m.mat.box(3, 10, 6, 9, 11, 8, 0xc8782a).box(5, 9, 7, 7, 10, 8, 0x3a3330); // groupe et bec
+  m.verre.box(5, 7, 6, 7, 9, 8, 0xffffff);
+  m.mat.box(5, 7, 6, 7, 8, 8, 0x4a2a17);
+  m.lumiere.box(2, 14, 6, 10, 15, 7, (x) => (x % 2 ? 0xc8782a : 0xf3e3c3)); // enseigne LITHA
+  m.lumiere.set(9, 12, 6, 0x4fd66b);
+  m.mat.box(1, 17, 2, 4, 19, 5, 0xf3e3c3).box(5, 17, 2, 8, 18, 5, 0xf3e3c3); // tasses posées dessus
   return m.groupe();
 }

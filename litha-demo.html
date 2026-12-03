@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>litha-loader · démo</title>
+  <style>
+    :root { --fond: #f6efe4; --texte: #2b2523; --accent: #c8782a; --carte: #fffaf2; }
+    @media (prefers-color-scheme: dark) { :root { --fond: #1b1614; --texte: #f3e3c3; --carte: #2b2523; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); line-height: 1.55; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { margin: 0 0 4px; font-size: clamp(1.8rem, 5vw, 2.6rem); }
+    .sous { margin: 0 0 24px; opacity: .8; }
+    .cartes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+    .carte { background: var(--carte); border-radius: 14px; padding: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+    .carte h2 { margin: 0 0 6px; font-size: 1rem; }
+    .carte p { margin: 0 0 12px; font-size: .9rem; opacity: .85; }
+    button { padding: .6em 1.2em; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    button:focus-visible { outline: 3px solid var(--texte); outline-offset: 3px; }
+    pre { background: #1a1614; color: #f3e3c3; padding: 14px; border-radius: 10px; overflow-x: auto; font-size: .85rem; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>☕ litha-loader</h1>
+    <p class="sous">Un loader en fenêtre modale : une machine Litha Espresso remplit votre verre pendant le chargement. Vanilla JS, accessible, sans dépendance.</p>
+
+    <div class="cartes">
+      <section class="carte">
+        <h2>Durée indéterminée</h2>
+        <p>Le verre se remplit doucement, puis le café est prêt au bout de 4 s.</p>
+        <button id="indetermine">Lancer</button>
+      </section>
+      <section class="carte">
+        <h2>Progression réelle</h2>
+        <p>0 à 100 % par paliers irréguliers, comme un vrai téléchargement.</p>
+        <button id="progression">Lancer</button>
+      </section>
+      <section class="carte">
+        <h2>Fermeture automatique</h2>
+        <p>Couleurs personnalisées, fermeture seule 1,5 s après la fin.</p>
+        <button id="auto">Lancer</button>
+      </section>
+    </div>
+
+    <h2>Installation</h2>
+    <pre>npm install litha-loader</pre>
+    <pre>import { LithaLoader } from 'litha-loader';
+
+const loader = new LithaLoader();
+loader.ouvrir('Chargement…');   // durée indéterminée
+loader.progression(42);          // progression réelle
+loader.terminer();               // café prêt
+loader.fermer();</pre>
+    <p>Documentation complète : <a href="https://github.com/Shadoow111/musee-lune/tree/main/packages/litha-loader">README du paquet</a>. Le loader sert aussi d'écran de chargement au <a href="./">Musée sur la Lune</a>, où une machine Litha attend dans le hub.</p>
+  </main>
+
+  <script type="module">
+    import { LithaLoader } from './packages/litha-loader/index.js';
+    const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    document.getElementById('indetermine').addEventListener('click', async () => {
+      const l = new LithaLoader().ouvrir('Chargement de votre playlist…');
+      await attendre(4000);
+      l.terminer();
+    });
+
+    document.getElementById('progression').addEventListener('click', async () => {
+      const l = new LithaLoader({ titre: 'Téléchargement de 42 Mo…' }).ouvrir();
+      let p = 0;
+      while (p < 100) {
+        await attendre(150 + Math.random() * 350);
+        p = Math.min(100, p + Math.random() * 14);
+        l.progression(p);
+      }
+    });
+
+    document.getElementById('auto').addEventListener('click', async () => {
+      const l = new LithaLoader({
+        titre: 'Mise en orbite…',
+        fermetureAuto: 1500,
+        couleurs: { machine: '#1d2a44', accent: '#2fa8c8', creme: '#e9f4f8', cafe: '#3b2418', mousse: '#e6c08a' },
+      }).ouvrir();
+      for (let i = 0; i <= 100; i += 5) { l.progression(i); await attendre(90); }
+    });
+  </script>
+</body>
+</html>

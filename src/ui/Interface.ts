@@ -105,6 +105,31 @@ class Interface {
     });
   }
 
+  /** Écran de fin (retour en 2026). « Rejouer » efface la sauvegarde. */
+  ecranFin() {
+    this.enDialogue = true;
+    const fin = document.createElement('div');
+    fin.className = 'fin';
+    fin.innerHTML = `<div>
+      <h1>3 décembre 2026, 16 h 39</h1>
+      <p>Tu rouvres les yeux. La vidéo du sujet de la Nuit de l’Info se termine. Personne n’a remarqué ton absence.</p>
+      <p>Tu as vu ce que l’Humanité allait réussir. Il ne reste plus qu’à le faire.</p>
+      <p><strong>Le futur n’est pas écrit. Il est en cours de chargement.</strong></p>
+      <p class="credits">Musée sur la Lune · Nuit de l’Info 2026 · Graphismes voxel faits main, cube par cube · Licence MIT</p>
+      <button type="button">Rejouer</button>
+    </div>`;
+    fin.querySelector('button')!.addEventListener('click', () => {
+      try {
+        localStorage.removeItem('musee-lune-sauvegarde-v1');
+      } catch {
+        /* rien à effacer */
+      }
+      location.reload();
+    });
+    this.racine.append(fin);
+    (fin.querySelector('button') as HTMLButtonElement).focus();
+  }
+
   montrerInvite(texte: string | null, touche = 'E') {
     this.invite.hidden = !texte || this.enDialogue;
     if (texte) this.invite.innerHTML = `<kbd>${touche}</kbd>${texte}`;

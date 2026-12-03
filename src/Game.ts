@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { construireCarte, Nature, type Carte } from './world/MapBuilder';
-import { construireMonde, SOL, type Monde } from './world/WorldRenderer';
+import { construireMonde, SOL, DEPART_HUB, type Monde } from './world/WorldRenderer';
 import { DOMES, HUB } from './world/mapData';
 import { PAL } from './world/palette';
 import { hex } from './engine/voxel';
@@ -39,12 +39,12 @@ export class Game implements Jeu {
   private soleil = new THREE.DirectionalLight(0xfff6e8, 2.1);
   private horloge = new THREE.Clock();
 
-  carte: Carte;
-  private monde: Monde;
-  joueur: Player;
+  carte!: Carte;
+  private monde!: Monde;
+  joueur!: Player;
   anthica: Anthica | null = null;
   private fusee: MiniFusee | null = null;
-  private teleporteur: Teleporteur;
+  private teleporteur!: Teleporteur;
   private interactifs: Interactif[] = [];
   private particules: Particule[] = [];
   private actions = new Map<string, ((valeur: string) => Promise<void> | void)[]>();
@@ -61,7 +61,14 @@ export class Game implements Jeu {
   private prochaineBraise = 0;
   private fps = { images: 0, temps: 0, valeur: 0 };
 
-  constructor(conteneur: HTMLElement) {
+  /** Crée le jeu en plusieurs étapes ; `progres` reçoit l'avancement réel (0 à 100). */
+  static async creer(conteneur: HTMLElement, progres: (p: number) => void) {
+    const jeu = new Game(conteneur);
+    await jeu.charger(progres);
+    return jeu;
+  }
+
+  private constructor(private conteneur: HTMLElement) {
     // ---- Rendu
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -81,9 +88,20 @@ export class Game implements Jeu {
     this.soleil.shadow.normalBias = 0.03;
     this.scene.add(this.soleil, this.soleil.target);
 
+  }
+
+  private async charger(progres: (p: number) => void) {
+    const souffle = () => new Promise((r) => setTimeout(r, 30)); // laisse le loader s'animer entre deux étapes
+    progres(5);
+    await souffle();
+
     // ---- Monde et joueur
     this.carte = construireCarte();
+    progres(15);
+    await souffle();
     this.monde = construireMonde(this.carte);
+    progres(50);
+    await souffle();
     this.scene.add(this.monde.racine, this.monde.ciel);
 
     const depart = this.positionDepart();
@@ -109,10 +127,12 @@ export class Game implements Jeu {
     this.restaurerPortes();
     this.majCommandes();
     courberScene(this.scene);
+    progres(75);
+    await souffle();
 
     // ---- Taille de la fenêtre
     const redimensionner = () => {
-      const { clientWidth: w, clientHeight: h } = conteneur;
+      const { clientWidth: w, clientHeight: h } = this.conteneur;
       this.renderer.setSize(w, h);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
@@ -122,10 +142,19 @@ export class Game implements Jeu {
     redimensionner();
 
     if (params.has('vue')) this.vueDEnsemble();
-    if (!progression.a('intro')) setTimeout(() => this.arrivee(), 300);
+    // Compilation des shaders pendant le chargement (sinon la première image fige)
+    this.renderer.compile(this.scene, this.camera);
+    progres(95);
+    await souffle();
 
     (window as unknown as { __jeu: Game }).__jeu = this; // pour les tests automatisés
     this.renderer.setAnimationLoop(() => this.boucle());
+    progres(100);
+  }
+
+  /** Appelé quand le visiteur ferme l'écran de chargement. */
+  demarrer() {
+    if (!progression.a('intro')) this.arrivee();
   }
 
   get libre() {
@@ -158,7 +187,7 @@ export class Game implements Jeu {
 
     // Hologramme du hub : la petite lune tourne et flotte au-dessus du socle d'arrivée
     this.monde.astreHolo.rotation.y += dt * 0.6;
-    this.monde.astreHolo.position.y = 3.2 + Math.sin(t * 1.5) * 0.12;
+    this.monde.astreHolo.position.y = 2.9 + Math.sin(t * 1.5) * 0.12;
     this.monde.terre.rotation.y += dt * 0.02;
     for (const r of this.monde.robots) {
       const a = r.phase + t * r.vitesse;
@@ -557,7 +586,7 @@ export class Game implements Jeu {
   private positionDepart() {
     // Départ au centre du hub, sur le socle d'arrivée ; ?zone=2016 permet de démarrer dans un dôme
     const d = [HUB, ...DOMES].find((dd) => dd.id === params.get('zone')) ?? HUB;
-    return { x: d.cx, z: d.cy + (d === HUB ? 0 : 3) };
+    return { x: d.cx, z: d.cy + (d === HUB ? DEPART_HUB : 3) };
   }
 
   /** ?vue : toute la base vue de haut. */
