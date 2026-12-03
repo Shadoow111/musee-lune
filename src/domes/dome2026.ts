@@ -18,6 +18,8 @@ export function installer(jeu: Jeu) {
   const couleurs = [PAL.magenta, PAL.violet, PAL.cyan, PAL.magenta].map(hex);
   [[-5, -3], [5, -3], [-5, 3], [5, 3]].forEach(([dx, dz], i) => decorer(jeu, '2026', M.baie(couleurs[i]), dx, dz, 0.45, dx < 0 ? Math.PI / 2 : -Math.PI / 2));
 
+  decorer(jeu, '2026', M.colonneServeurs(), 3.5, -6, 0.5);
+
   // Écrans holographiques qui flottent autour du cœur
   const ecrans = [[-3, -5.5, 0.3], [3, -5.5, -0.3], [-6.5, 0, 1.3], [6.5, 0, -1.3]].map(([dx, dz, r], i) => {
     const e = decorer(jeu, '2026', M.ecranHolo(i % 2 ? hex(PAL.cyan) : hex(PAL.magenta)), dx, dz, 0, r);

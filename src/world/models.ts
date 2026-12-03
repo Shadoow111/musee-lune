@@ -541,3 +541,71 @@ export function bulle() {
   s.renderOrder = 10;
   return s;
 }
+
+// ---------------------------------------------------------------- Grandes pièces verticales (fond des dômes)
+
+/** 2006 : tour d'icônes d'applications empilées. */
+export function tourIcones() {
+  const m = new Modele();
+  const couleurs = [C.orange, C.cyan, C.vert, C.magenta, C.jaune, 0x3f8cff];
+  m.mat.box(-4, 0, -4, 4, 2, 4, C.socle);
+  for (let i = 0; i < 6; i++) {
+    const y = 2 + i * 6, c = couleurs[i];
+    m.mat.box(-3, y, -3, 3, y + 5, 3, (x, yy, z) => ((x === -3 || x === 2) && (z === -3 || z === 2) ? -1 : yy === y + 4 ? teinte(c, 0.3) : c));
+    m.lumiere.box(-1, y + 1, 3, 1, y + 4, 4, 0xffffff); // pictogramme
+  }
+  return m.groupe();
+}
+
+/** 2026 : colonne de serveurs reliée au plafond par des câbles lumineux. */
+export function colonneServeurs() {
+  const m = new Modele();
+  m.mat.box(-4, 0, -4, 4, 44, 4, (x, y, z) => ((x === -4 || x === 3) && (z === -4 || z === 3) ? 0x9aa3ae : y % 8 === 7 ? 0x4a4560 : 0x2a2440));
+  for (let y = 3; y < 44; y += 4) m.lumiere.box(-3, y, 4, 3, y + 1, 5, y % 8 === 3 ? C.magenta : C.cyan).box(-3, y, -5, 3, y + 1, -4, C.violet);
+  m.lumiere.box(-1, 44, -1, 1, 52, 1, C.magenta);
+  return m.groupe();
+}
+
+/** 2036 : double hélice d'ADN lumineuse. */
+export function adn() {
+  const m = new Modele();
+  m.mat.box(-4, 0, -4, 4, 2, 4, 0xeef2ef);
+  for (let y = 2; y < 48; y++) {
+    const a = y * 0.32;
+    const x1 = Math.round(Math.cos(a) * 3), z1 = Math.round(Math.sin(a) * 3);
+    m.lumiere.set(x1, y, z1, C.vert).set(-x1, y, -z1, C.cyan);
+    if (y % 4 === 0) for (let k = -2; k <= 2; k++) m.mat.set(Math.round((x1 * k) / 3), y, Math.round((z1 * k) / 3), 0xdfe8e3);
+  }
+  return m.groupe();
+}
+
+/** 2046 : obélisque de verre violet traversé de lumière. */
+export function obelisque() {
+  const m = new Modele();
+  m.mat.box(-4, 0, -4, 4, 3, 4, C.socle);
+  m.verre.box(-3, 3, -3, 3, 40, 3, 0xd3b6ff);
+  m.lumiere.box(-1, 3, -1, 1, 46, 1, (_x, y) => (y % 6 < 3 ? C.violet : C.magenta));
+  return m.groupe();
+}
+
+/** Mât de bannière : poteau et drapeau vertical coloré. */
+export function mat(couleur: number) {
+  const m = new Modele();
+  m.mat.box(-1, 0, -1, 2, 1, 2, C.socle).box(0, 1, 0, 1, 42, 1, 0xa9b4c0);
+  m.mat.box(1, 22, 0, 6, 40, 1, (_x, y) => (y % 6 === 0 ? teinte(couleur, 0.35) : couleur));
+  m.lumiere.box(0, 42, 0, 1, 43, 1, couleur);
+  return m.groupe();
+}
+
+/** Anneau de lumières suspendu au-dessus du hub. */
+export function anneauSuspendu(rayon: number) {
+  const m = new Modele();
+  const n = Math.round(rayon * 6.5);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const x = Math.round(Math.cos(a) * rayon), z = Math.round(Math.sin(a) * rayon);
+    m.mat.set(x, 0, z, 0x8792a0);
+    if (i % 3 === 0) m.lumiere.set(x, -1, z, i % 6 ? C.jaune : 0xfff1d6);
+  }
+  return m.groupe(false);
+}

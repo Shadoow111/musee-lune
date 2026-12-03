@@ -17,6 +17,8 @@ export function installer(jeu: Jeu) {
   decorer(jeu, '2046', M.arche(hex(PAL.violet)), -5, -2, 0, Math.PI / 2.5);
   decorer(jeu, '2046', M.arche(hex(PAL.magenta)), 5, -2, 0, -Math.PI / 2.5);
 
+  decorer(jeu, '2046', M.obelisque(), 0, -7, 0.45);
+
   // Cubes lumineux en apesanteur
   const cubes = Array.from({ length: 10 }, (_, i) => {
     const a = (i / 10) * Math.PI * 2;
