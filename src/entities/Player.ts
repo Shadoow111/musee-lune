@@ -1,7 +1,7 @@
 // L'astronaute contrôlé par le joueur : déplacement, collisions, orientation et animation de marche.
 
 import * as THREE from 'three';
-import { astronaute, type Astronaute } from '../world/models';
+import { astronaute, propulseur, type Astronaute } from '../world/models';
 import { SOL } from '../world/WorldRenderer';
 
 const VITESSE = 5; // cases par seconde
@@ -11,15 +11,37 @@ export class Player {
   modele: Astronaute;
   x: number;
   z: number;
-  vitesseBonus = 1; // modifié par l'équipement de la fusée (étape 4)
+  vitesseBonus = 1;
   private angle = 0;
   private phase = 0;
 
+  // Propulseur dorsal (dôme 2016) : visible une fois obtenu, actif avec la touche F.
+  private dos = propulseur();
+  private survol = 0; // hauteur de vol stationnaire actuelle
+  propulseurActif = false;
+
   constructor(x: number, z: number) {
     this.modele = astronaute();
+    this.dos.position.set(0, 0.5, -0.32);
+    this.dos.visible = false;
+    this.modele.corps.add(this.dos);
     this.x = x;
     this.z = z;
     this.placer();
+  }
+
+  set aLePropulseur(oui: boolean) {
+    this.dos.visible = oui;
+  }
+
+  basculerPropulseur(actif: boolean) {
+    this.propulseurActif = actif;
+    this.vitesseBonus = actif ? 1.5 : 1;
+  }
+
+  /** Position (monde) sous les tuyères, pour émettre les flammes. */
+  tuyeres() {
+    return this.dos.localToWorld(new THREE.Vector3(0, -0.1, 0));
   }
 
   get objet() {
@@ -49,6 +71,7 @@ export class Player {
     } else {
       this.phase = 0;
     }
+    this.survol += ((this.propulseurActif ? 0.35 : 0) - this.survol) * Math.min(1, dt * 6);
     this.animer(bouge);
     this.placer();
   }
@@ -70,7 +93,7 @@ export class Player {
   }
 
   private placer() {
-    this.objet.position.set(this.x, SOL, this.z);
+    this.objet.position.set(this.x, SOL + this.survol + (this.propulseurActif ? Math.sin(performance.now() / 180) * 0.03 : 0), this.z);
     this.objet.rotation.y = this.angle;
   }
 

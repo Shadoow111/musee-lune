@@ -168,6 +168,154 @@ export function rocher(graine: number) {
   return m.groupe();
 }
 
+// ---------------------------------------------------------------- Dôme 2016 : fusée réutilisable
+
+/** Premier étage de fusée posé sur ses pieds d'atterrissage (design original, inspiré des lanceurs réutilisables). */
+export function fusee() {
+  const m = new Modele();
+  const R = 5.2; // rayon du fût, en voxels
+  const corps = (x: number, z: number) => Math.hypot(x + 0.5, z + 0.5) <= R;
+  // fût blanc, bas noirci par les rentrées dans l'atmosphère, inter-étage gris
+  m.mat.box(-6, 4, -6, 6, 48, 6, (x, y, z) => (!corps(x, z) ? -1 : y < 13 ? (y % 3 === 0 ? 0x3a3d44 : 0x55585f) : y > 42 ? 0x9aa3ae : x === -5 || z === -5 ? C.blancOmbre : C.blanc));
+  m.mat.box(-6, 32, -6, 6, 35, 6, (x, _y, z) => (corps(x, z) ? C.cyan : -1)); // bande aux couleurs du musée
+  // ailerons-grilles en haut
+  for (const [x, z] of [[-7, -1], [6, -1], [-1, -7], [-1, 6]]) m.mat.box(x, 40, z, x + 1, 44, z + 2, C.grisFonce);
+  // moteurs et pieds d'atterrissage déployés
+  m.mat.box(-3, 2, -3, 3, 4, 3, 0x2a2d33);
+  m.lumiere.box(-2, 1, -2, 2, 2, 2, C.orange);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (let i = 0; i < 8; i++) m.mat.box(dx * (5 + i) - (dz ? 1 : 0), Math.max(0, 12 - i * 1.6) | 0, dz * (5 + i) - (dx ? 1 : 0), dx * (5 + i) + 1, (Math.max(0, 12 - i * 1.6) | 0) + 1, dz * (5 + i) + 1, 0x3a3d44);
+    m.mat.box(dx * 12 - (dz ? 2 : 0), 0, dz * 12 - (dx ? 2 : 0), dx * 12 + (dz ? 2 : 1), 1, dz * 12 + (dx ? 2 : 1), C.grisFonce);
+  }
+  return m.groupe();
+}
+
+/** Plateforme d'atterrissage : disque sombre avec une croix et un cercle lumineux. */
+export function plateforme() {
+  const m = new Modele();
+  m.mat.box(-26, 0, -26, 26, 1, 26, (x, _y, z) => (Math.hypot(x + 0.5, z + 0.5) <= 26 ? 0x3c4048 : -1));
+  for (let a = 0; a < 120; a++) m.lumiere.set(Math.round(Math.cos((a / 120) * Math.PI * 2) * 22), 1, Math.round(Math.sin((a / 120) * Math.PI * 2) * 22), C.cyan);
+  m.mat.box(-15, 1, -2, 15, 2, 2, 0xd9dde3).box(-2, 1, -15, 2, 2, 15, 0xd9dde3);
+  return m.groupe();
+}
+
+/** Propulseur dorsal (porté par le joueur) : deux tuyères. */
+export function propulseur() {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 2, 5, 2, 0xd9dde3).box(3, 0, 0, 5, 5, 2, 0xd9dde3);
+  m.mat.box(0, 4, 0, 5, 5, 2, C.cyan);
+  m.mat.box(0, -1, 0, 2, 0, 2, 0x3a3d44).box(3, -1, 0, 5, 0, 2, 0x3a3d44);
+  return m.groupe();
+}
+
+// ---------------------------------------------------------------- Dôme 2026 : IA
+
+/** Cœur de calcul : une colonne de serveurs traversée de lumières. */
+export function coeurIA() {
+  const m = new Modele();
+  m.mat.box(-5, 0, -5, 5, 2, 5, C.socle);
+  m.mat.box(-4, 2, -4, 4, 22, 4, (x, _y, z) => ((x === -4 || x === 3) && (z === -4 || z === 3) ? 0x9aa3ae : 0x2a2440));
+  for (let y = 4; y < 21; y += 3) {
+    m.lumiere.box(-3, y, 4, 3, y + 1, 5, y % 2 ? C.magenta : C.violet);
+    m.lumiere.box(-3, y + 1, -5, 3, y + 2, -4, y % 2 ? C.cyan : C.magenta);
+  }
+  m.lumiere.boule(0, 25, 0, 2.5, C.magenta);
+  return m.groupe();
+}
+
+/** Baie de serveurs décorative. */
+export function baie(couleur: number) {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 6, 14, 4, 0x2f3340);
+  for (let y = 2; y < 13; y += 2) m.lumiere.box(1, y, 4, 2 + (y % 4), y + 1, 5, couleur);
+  return m.groupe();
+}
+
+/** Anthica, holographique : silhouette bleue translucide (cheveux attachés, longue tunique). */
+export function anthica() {
+  const m = new Modele();
+  const b = C.bleu, clair = 0xc8f0ff, fonce = 0x2c8fd0;
+  m.lumiere.box(-2, 0, -1, 2, 9, 2, (_x, y) => (y < 2 ? fonce : b)); // tunique
+  m.lumiere.box(-3, 2, -1, 3, 4, 2, b);
+  m.lumiere.box(-2, 9, -1, 2, 13, 2, clair); // buste
+  m.lumiere.box(-4, 9, 0, -2, 13, 1, b).box(2, 9, 0, 4, 13, 1, b); // bras
+  m.lumiere.box(-2, 13, -2, 2, 17, 2, clair); // tête
+  m.lumiere.box(-2, 15, 2, 2, 16, 3, 0x0b3a66).set(-1, 15, 2, 0xffffff).set(1, 15, 2, 0xffffff); // yeux
+  m.lumiere.box(-2, 17, -2, 2, 18, 2, fonce).box(-1, 15, -3, 1, 19, -2, fonce); // cheveux et chignon
+  const g = m.groupe(false);
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  g.traverse((o) => o instanceof THREE.Mesh && (o.material = mat));
+  return { groupe: g, mat };
+}
+
+// ---------------------------------------------------------------- Dôme 2036 : puce quantique
+
+/** Cerveau stylisé sous verre, relié à une minuscule puce verte. */
+export function cerveauPuce() {
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 10, 6, 10, (_x, y) => (y === 0 ? C.socle : y === 2 ? C.vert : C.blanc));
+  m.mat.box(0, 6, 0, 10, 7, 10, C.metal);
+  m.mat.boule(5, 10.5, 5, 3.3, (x, y, z) => ((x + y + z) % 3 === 0 ? 0xe58ab0 : 0xf3a7c6));
+  m.mat.box(5, 7, 5, 6, 8, 6, 0x9aa3ae);
+  m.lumiere.box(4, 7, 8, 7, 8, 9, C.vert).set(5, 9, 8, C.vert).set(3, 11, 7, C.cyan).set(7, 12, 7, C.cyan);
+  m.verre.box(1, 7, 1, 9, 15, 9, 0xcfe8ff);
+  m.mat.box(1, 15, 1, 9, 16, 9, C.metal);
+  return m.groupe();
+}
+
+/** Arbre de « neurones » lumineux décoratif. */
+export function neurones(graine: number) {
+  const r = rng(graine);
+  const m = new Modele();
+  m.mat.box(0, 0, 0, 3, 1, 3, C.socle);
+  let x = 1, z = 1;
+  for (let y = 1; y < 16; y++) {
+    m.lumiere.set(x, y, z, y % 4 === 0 ? C.cyan : C.vert);
+    if (r() < 0.4) x += r() < 0.5 ? 1 : -1;
+    if (r() < 0.4) z += r() < 0.5 ? 1 : -1;
+  }
+  m.lumiere.boule(x, 16, z, 1.6, C.vert);
+  return m.groupe();
+}
+
+// ---------------------------------------------------------------- Dôme 2046 : téléporteur
+
+/** Casque téléporteur flottant sur un socle violet ; les anneaux sont renvoyés à part pour être animés. */
+export function casque() {
+  const socle = new Modele();
+  socle.mat.box(-5, 0, -5, 5, 5, 5, (x, y, z) => (Math.hypot(x + 0.5, z + 0.5) > 5 ? -1 : y === 4 ? teinte(C.violet, 0.3) : C.violet));
+  socle.lumiere.box(-3, 5, -3, 3, 6, 3, (x, _y, z) => (Math.hypot(x + 0.5, z + 0.5) <= 3 ? 0xd3b6ff : -1));
+  const g = socle.groupe();
+  const tete = new Modele();
+  tete.mat.box(0, 0, 0, 6, 4, 6, (x, y, z) => (y === 3 || x === 0 || x === 5 || z === 0 || z === 5 ? 0xe9e3ff : -1));
+  tete.lumiere.box(1, 1, 6, 5, 3, 7, C.violet).box(2, 4, 2, 4, 5, 4, C.magenta);
+  const objet = tete.groupe();
+  objet.position.y = 1.0;
+  g.add(objet);
+  const anneaux = new THREE.Group();
+  for (let i = 0; i < 2; i++) {
+    const a = new Modele();
+    for (let k = 0; k < 36; k++) a.lumiere.set(Math.round(Math.cos((k / 36) * Math.PI * 2) * 6), 0, Math.round(Math.sin((k / 36) * Math.PI * 2) * 6), i ? C.magenta : C.violet);
+    const ga = a.groupe(false);
+    ga.rotation.x = i ? 0.6 : -0.6;
+    anneaux.add(ga);
+  }
+  anneaux.position.y = 1.2;
+  g.add(anneaux);
+  return { groupe: g, objet, anneaux };
+}
+
+/** Arche de portail décorative. */
+export function arche(couleur: number) {
+  const m = new Modele();
+  for (let a = 0; a <= 24; a++) {
+    const t = (a / 24) * Math.PI;
+    m.lumiere.set(Math.round(Math.cos(t) * 8), Math.round(Math.sin(t) * 10), 0, couleur);
+  }
+  m.mat.box(-9, 0, -1, -7, 2, 2, C.socle).box(7, 0, -1, 9, 2, 2, C.socle);
+  return m.groupe();
+}
+
 // ---------------------------------------------------------------- Chiffres voxel (années au sol)
 
 const POLICE: Record<string, string[]> = {
