@@ -45,14 +45,14 @@ ZQSD ou flèches : se déplacer. E : interagir. Clic gauche : se téléporter (a
 - **Indice :** le robot Sacha : « CHÈVRE-TRACK suit quinze chèvres. J'en ai compté quatorze. Je recompte depuis mardi. »
 
 ### 3. Le Konami code et le tir au pigeon
-- **Où :** n'importe où dans la base, en tapant **↑ ↑ ↓ ↓ ← → ← → B A**.
+- **Où :** n'importe où dans la base, en tapant **↑ ↑ ↓ ↓ ← → ← →**.
 - **Ce qui se passe :**
   - un message d'erreur système annonce une « carabine importée d'une autre réalité » ;
   - le personnage reçoit une carabine pour **30 secondes**, et un chrono qui « glitche » s'affiche ;
   - un clic tire sur les drones de surveillance. Un drone touché explose, puis **revient 3 secondes plus tard sous forme de pigeon**, 2,6 fois plus rapide : c'est un tir au pigeon ;
   - à la fin du temps, l'arme disparaît et les pigeons **redeviennent des drones**. Le système affiche : « Correctif appliqué. Il n'y a jamais eu de pigeons ici. »
 - **Intention :** suggérer que les drones ne sont qu'un « habillage » posé sur autre chose. Le correctif qui efface les traces, et le message qui nie l'évidence, entretiennent le doute plutôt que de le dissiper.
-- **Indice :** le robot Okafor : « Une suite de touches traîne dans ma mémoire depuis 1986 : ↑ ↑ ↓ ↓ ← → ← → B A. Je ne sais pas à quoi elle sert. Les drones, eux, ont l'air de le savoir. »
+- **Indice :** le robot Okafor : « Une suite de touches traîne dans ma mémoire depuis 1986 : ↑ ↑ ↓ ↓ ← → ← →. Je ne sais pas à quoi elle sert. Les drones, eux, ont l'air de le savoir. »
 
 ### Démarche d'enquête prévue
 1. Les robots du hub glissent les indices au fil de leurs répliques : on parle à chacun plusieurs fois.
