@@ -4,6 +4,9 @@ import * as M from '../world/models';
 import { hex } from '../engine/voxel';
 import { PAL } from '../world/palette';
 import { progression } from '../systems/Progress';
+import { clavier } from '../engine/Input';
+import { SOL } from '../world/WorldRenderer';
+import { ui } from '../ui/Interface';
 import { exposer, decorer } from './commun';
 import type { Jeu } from './Jeu';
 
@@ -49,5 +52,17 @@ export function installer(jeu: Jeu) {
   if (progression.a('teleporteur')) prendre();
   jeu.action('flag', (f) => {
     if (f === 'teleporteur') prendre();
+  });
+
+  // Code de triche : J + clic molette donne le casque téléporteur, où que l'on soit
+  addEventListener('mousedown', (e) => {
+    if (e.button !== 1 || !clavier.enfoncee('KeyJ')) return;
+    e.preventDefault(); // pas de défilement automatique du navigateur
+    if (progression.a('teleporteur')) return ui.afficherMessage('Tu as déjà le casque téléporteur.');
+    progression.poser('teleporteur');
+    prendre();
+    const j = jeu.joueur;
+    for (let i = 0; i < 6; i++) jeu.etincelles(j.x, SOL + 0.3 + i * 0.3, j.z, [hex(PAL.cyan), 0xffffff, hex(PAL.magenta)], 4, 0.6);
+    ui.afficherMessage('Code de triche : casque téléporteur obtenu. Clic : se téléporter.');
   });
 }
