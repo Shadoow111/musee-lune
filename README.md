@@ -1,5 +1,7 @@
 # Musée sur la Lune
 
+🎬 **Trailer (59 s)** : [docs/trailer-musee-sur-la-lune.mp4](docs/trailer-musee-sur-la-lune.mp4)
+
 Jeu d’exploration et d’énigmes en 3D voxel dans un musée lunaire (Nuit de l’Info 2026). Three.js, TypeScript et Vite. Licence MIT.
 Tous les modèles voxel sont construits cube par cube dans le code (`src/world/models.ts`, `src/world/WorldRenderer.ts`).
 
