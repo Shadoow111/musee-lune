@@ -22,6 +22,7 @@ import textesChevres from './data/chevres.json';
 import { Teleporteur } from './systems/Teleport';
 import { ui } from './ui/Interface';
 import { rickroll } from './ui/Rickroll';
+import { chevreTrack, type ChevreSuivie } from './ui/ChevreTrack';
 import { portraitRobot, portraitChevre } from './ui/portraits';
 import { dialogue, type Replique } from './systems/DialogueManager';
 import { progression } from './systems/Progress';
@@ -75,6 +76,8 @@ export class Game implements Jeu {
   private teleporteur!: Teleporteur;
   private pnjs: Pnj[] = [];
   private chevres: Chevre[] = [];
+  private suivies: (ChevreSuivie & { chevre: Chevre })[] = []; // CHÈVRE-TRACK
+  private secours = new Map<Chevre, { drone: THREE.Object3D; t: number; phase: 'arrivee' | 'soin' | 'depart'; depart: THREE.Vector3 }>();
   private drones: Drone[] = [];
   private filantes: EtoileFilante[] = [];
   private interactifs: Interactif[] = [];
@@ -161,6 +164,7 @@ export class Game implements Jeu {
     installerDomes(this);
     this.creerPnj();
     this.creerChevres();
+    this.creerBorneChevreTrack();
     this.creerDrones();
     this.restaurerPortes();
     this.majCommandes();
@@ -249,6 +253,8 @@ export class Game implements Jeu {
       d.objet.rotation.y = -a;
     }
     this.majCiel(dt);
+    this.majSecours(dt);
+    if (clavier.pressee('KeyT')) chevreTrack.basculer();
     this.bataille.update(dt, t);
     this.missiles.update(dt);
 
@@ -466,6 +472,68 @@ export class Game implements Jeu {
     }
   }
 
+  /** Borne CHÈVRE-TRACK dans le hub, près des chèvres (le tableau s'ouvre aussi avec T). */
+  private creerBorneChevreTrack() {
+    chevreTrack.attacher();
+    const x = HUB.cx + 8.5, z = HUB.cy + 9.5;
+    const borne = M.borne();
+    borne.position.set(x, SOL, z);
+    borne.rotation.y = -0.8;
+    this.monde.racine.add(borne);
+    this.ajouterObstacle(x, z, 0.4);
+    this.interactifs.push({ x, z: z + 0.5, rayon: 1.6, texte: 'Consulter CHÈVRE-TRACK', actif: () => true, agir: () => chevreTrack.basculer(true) });
+  }
+
+  /**
+   * CHÈVRE-TRACK : quand un collier passe en alerte, un drone de secours décolle du hub,
+   * vient au-dessus de la chèvre, recharge son oxygène ou l'apaise, puis repart.
+   */
+  private majSecours(dt: number) {
+    for (const s of this.suivies) {
+      const c = s.chevre, cap = c.capteurs;
+      let sec = this.secours.get(c);
+      if (cap.alerte && !sec) {
+        const drone = M.drone(hex(PAL.cyan));
+        courberScene(drone);
+        this.scene.add(drone);
+        sec = { drone, t: 0, phase: 'arrivee', depart: new THREE.Vector3(HUB.cx, 7, HUB.cy) };
+        this.secours.set(c, sec);
+        chevreTrack.journal(`${s.nom} : ${cap.alerte} → drone de secours envoyé`);
+        ui.afficherMessage(`CHÈVRE-TRACK : ${s.nom} en détresse (${cap.alerte}). Drone envoyé !`);
+      }
+      if (!sec) continue;
+      sec.t += dt;
+      const au = Game.tmpA.set(c.x, (c.astronaute ? 0 : SOL) + 2.2, c.z);
+      if (sec.phase === 'arrivee') {
+        const k = Math.min(1, sec.t / 2.5);
+        sec.drone.position.lerpVectors(sec.depart, au, lisse(k));
+        if (k >= 1) {
+          sec.phase = 'soin';
+          sec.t = 0;
+          if (cap.o2 < 60) cap.recharge = true;
+          cap.calmer = true;
+        }
+      } else if (sec.phase === 'soin') {
+        sec.drone.position.copy(au).add(Game.tmpB.set(Math.sin(sec.t * 3) * 0.1, Math.sin(sec.t * 5) * 0.05, 0));
+        if (Math.random() < 0.5) this.etincelles(c.x, au.y - 0.6, c.z, [hex(PAL.cyan), 0xffffff], 1, -0.8);
+        if (!cap.alerte) {
+          sec.phase = 'depart';
+          sec.t = 0;
+          sec.depart.copy(sec.drone.position);
+          chevreTrack.journal(`${s.nom} : constantes revenues à la normale, le drone repart`);
+        }
+      } else {
+        sec.drone.position.copy(sec.depart).add(Game.tmpB.set(0, sec.t * sec.t * 6, 0));
+        if (sec.t > 2) {
+          sec.drone.removeFromParent();
+          this.secours.delete(c);
+        }
+      }
+      sec.drone.rotation.y += dt * 4;
+    }
+    chevreTrack.update(dt, this.suivies);
+  }
+
   /** Chèvres et biquettes spatiales dans les dômes, chèvres astronautes dehors. */
   private creerChevres() {
     const d36 = domeParId('2036'), d46 = domeParId('2046');
@@ -483,11 +551,14 @@ export class Game implements Jeu {
     ];
     const t = textesChevres as { terre: string[]; lune: string[] };
     let graine = 1;
+    const PRENOMS = ['Neil', 'Buzz', 'Youri', 'Valentina', 'Thomas', 'Claudie', 'Sally', 'Mae', 'Jean-Loup', 'Sophie', 'Alexander', 'Samantha', 'Chris', 'Peggy'];
     for (const [nom, lieu, rayon, nombre, spatiale, astronaute] of troupeaux) {
       for (let i = 0; i < nombre; i++) {
         const c = new Chevre(nom, lieu, rayon, nom.startsWith('Biquette'), spatiale, graine++, astronaute ?? false);
         this.chevres.push(c);
         this.scene.add(c.objet);
+        const prenom = PRENOMS[(graine - 2) % PRENOMS.length];
+        this.suivies.push({ chevre: c, nom: prenom, espece: nom, get x() { return c.x; }, get z() { return c.z; }, capteurs: c.capteurs });
         const portrait = portraitChevre(spatiale);
         this.interactifs.push({
           get x() {
@@ -497,7 +568,7 @@ export class Game implements Jeu {
             return c.z;
           },
           rayon: 1.3,
-          texte: `Caresser la ${nom.toLowerCase()}`,
+          texte: `Caresser ${PRENOMS[(graine - 2) % PRENOMS.length]} (${nom.toLowerCase()})`,
           actif: () => true,
           agir: () => {
             const lignes = spatiale ? t.lune : t.terre;
@@ -666,7 +737,7 @@ export class Game implements Jeu {
 
   majCommandes() {
     if (this.enVol) return ui.majCommandes(['ZQSD : piloter', 'Espace : turbo (backflip !)', 'F : descendre'], true);
-    const extra = ['Molette : zoom'];
+    const extra = ['Molette : zoom', 'T : CHÈVRE-TRACK'];
     if (progression.a('fusee')) extra.push('F : mini-fusée');
     if (progression.a('teleporteur')) extra.push('Clic : se téléporter');
     ui.majCommandes(extra);

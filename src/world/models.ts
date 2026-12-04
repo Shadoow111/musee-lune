@@ -1170,3 +1170,45 @@ export function robot(couleur: number, corpulence = 1): Astronaute {
   corps.add(g);
   return { racine, corps, jambes, bras };
 }
+
+// ---------------------------------------------------------------- CHÈVRE-TRACK : collier et bulle d'alerte
+
+/** Collier connecté (anneau voxel) ; la LED est renvoyée à part pour changer de couleur. */
+export function collier() {
+  const m = new Modele();
+  for (let a = 0; a < 16; a++) {
+    const t = (a / 16) * Math.PI * 2;
+    m.mat.set(Math.round(Math.cos(t) * 2.6), 0, Math.round(Math.sin(t) * 2.6), 0x2a2d33);
+  }
+  m.mat.box(-1, -1, 2, 1, 1, 4, 0x9aa3ae); // boîtier du capteur, sous le cou
+  const groupe = m.groupe(false);
+  const ledMat = new THREE.MeshBasicMaterial({ color: 0x45f07a, toneMapped: false });
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), ledMat);
+  led.position.set(0, 0.02, 0.4);
+  groupe.add(led);
+  return { groupe, ledMat };
+}
+
+/** Bulle de texte en pixel art (au-dessus d'une chèvre en détresse). */
+export function bulleTexte(texte: string, couleur = '#ff3fa4') {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 24;
+  const x = c.getContext('2d')!;
+  x.fillStyle = '#ffffff';
+  x.fillRect(2, 0, 60, 18);
+  x.fillRect(0, 2, 64, 14);
+  x.fillRect(28, 18, 8, 3);
+  x.fillRect(30, 21, 4, 2);
+  x.fillStyle = couleur;
+  x.font = 'bold 12px monospace';
+  x.textAlign = 'center';
+  x.fillText(texte, 32, 13);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, toneMapped: false, depthTest: false }));
+  s.scale.set(1.2, 0.45, 1);
+  s.renderOrder = 10;
+  return s;
+}
