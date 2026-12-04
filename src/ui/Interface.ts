@@ -212,14 +212,16 @@ class Interface {
     const fin = document.createElement('div');
     fin.className = 'fin';
     const lignes = GENERIQUE.map(([metier, note]) => `<li><span>${metier}</span><strong>Claude Code</strong>${note ? `<small>${note}</small>` : ''}</li>`).join('');
-    fin.innerHTML = `<div class="intro">
-      <h1>3 décembre 2026, 16 h 39</h1>
-      <p>Tu rouvres les yeux. La vidéo du sujet de la Nuit de l’Info se termine. Personne n’a remarqué ton absence.</p>
-      <p>Tu as vu ce que l’Humanité allait réussir. Il ne reste plus qu’à le faire.</p>
-      <p><strong>Le futur n’est pas écrit. Il est en cours de chargement.</strong></p>
-    </div>
-    <div class="generique" hidden>
+    // Le texte de fin et le générique forment un seul rouleau : le texte reste lisible quelques secondes,
+    // puis tout remonte vers les crédits
+    fin.innerHTML = `<div class="generique">
       <div class="defile">
+        <div class="intro">
+          <h1>3 décembre 2026, 16 h 39</h1>
+          <p>Tu rouvres les yeux. La vidéo du sujet de la Nuit de l’Info se termine. Personne n’a remarqué ton absence.</p>
+          <p>Tu as vu ce que l’Humanité allait réussir. Il ne reste plus qu’à le faire.</p>
+          <p><strong>Le futur n’est pas écrit. Il est en cours de chargement.</strong></p>
+        </div>
         <h2>Musée sur la Lune</h2>
         <p class="sous-titre">Nuit de l’Info 2026</p>
         <ul>${lignes}</ul>
@@ -260,11 +262,6 @@ class Interface {
     });
     this.racine.append(fin);
     (fin.querySelector('.rejouer') as HTMLButtonElement).focus();
-    // Après le texte de fin, place au générique
-    setTimeout(() => {
-      fin.querySelector<HTMLElement>('.intro')!.hidden = true;
-      fin.querySelector<HTMLElement>('.generique')!.hidden = false;
-    }, 9000);
   }
 
   montrerInvite(texte: string | null, touche = 'E') {
