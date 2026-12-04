@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { construireCarte, Nature, domeParId, type Carte } from './world/MapBuilder';
 import { construireMonde, SOL, DEPART_HUB, type Monde } from './world/WorldRenderer';
 import { Bataille } from './world/Bataille';
+import { Missiles } from './world/Missiles';
 import { DOMES, HUB } from './world/mapData';
 import { PAL } from './world/palette';
 import * as M from './world/models';
@@ -67,6 +68,7 @@ export class Game implements Jeu {
   carte!: Carte;
   private monde!: Monde;
   private bataille!: Bataille;
+  private missiles!: Missiles;
   joueur!: Player;
   anthica: Anthica | null = null;
   private fusee: MiniFusee | null = null;
@@ -131,6 +133,8 @@ export class Game implements Jeu {
     await souffle();
     this.monde = construireMonde(this.carte);
     this.bataille = new Bataille((x, y, z, c, n, vy) => this.etincelles(x, y, z, c, n, vy));
+    this.missiles = new Missiles();
+    this.monde.ciel.add(this.missiles.groupe); // arrière-plan : il suit la caméra, comme les étoiles
     this.scene.add(this.monde.racine, this.monde.ciel, this.bataille.groupe);
     progres(50);
     await souffle();
@@ -232,6 +236,7 @@ export class Game implements Jeu {
     }
     this.majCiel(dt);
     this.bataille.update(dt, t);
+    this.missiles.update(dt);
 
     if (!this.libre) {
       this.joueur.immobile();

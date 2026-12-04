@@ -1088,3 +1088,19 @@ export function tank(camp: 'us' | 'ru'): ModeleTank {
   tourelle.add(canon);
   return { groupe, tourelle, canon };
 }
+
+// ---------------------------------------------------------------- Arrière-plan : missiles
+
+/** Missile : corps blanc, bande au sigle radioactif jaune et noir, coiffe rouge, ailerons. Pointe vers +y. */
+export function missile() {
+  const m = new Modele();
+  const rond = (x: number, z: number) => Math.hypot(x + 0.5, z + 0.5) <= 2.4;
+  m.mat.box(-3, 0, -3, 3, 34, 3, (x, y, z) => (!rond(x, z) ? -1 : y >= 14 && y <= 19 ? ((Math.atan2(z + 0.5, x + 0.5) * 3 / Math.PI + 6) % 2 < 1 ? 0xffe03a : 0x1d1a16) : y < 2 ? 0x55585f : 0xe8eaee));
+  for (let y = 34; y < 40; y++) {
+    const r = 2.4 * (1 - (y - 33) / 7);
+    m.mat.box(-3, y, -3, 3, y + 1, 3, (x, _y, z) => (Math.hypot(x + 0.5, z + 0.5) <= r ? 0xd02020 : -1));
+  }
+  for (const [x, z] of [[-4, 0], [3, 0], [0, -4], [0, 3]]) m.mat.box(x, 0, z, x + 1, 6, z + 1, 0xd02020);
+  m.lumiere.box(-2, -3, -2, 2, 0, 2, C.orange).box(-1, -6, -1, 1, -3, 1, C.jaune);
+  return m.groupe(false);
+}
