@@ -1104,3 +1104,44 @@ export function missile() {
   m.lumiere.box(-2, -3, -2, 2, 0, 2, C.orange).box(-1, -6, -1, 1, -3, 1, C.jaune);
   return m.groupe(false);
 }
+
+// ---------------------------------------------------------------- Habitants de la station : des robots
+
+/** Robot humanoïde (mêmes articulations que l'astronaute). `couleur` : accents de peinture. */
+export function robot(couleur: number, corpulence = 1): Astronaute {
+  const racine = new THREE.Group();
+  const corps = new THREE.Group();
+  racine.add(corps);
+  racine.scale.setScalar(corpulence);
+  const metal = 0xc9ced6, sombre = 0x5d6670;
+  const jambe = () => {
+    const m = new Modele();
+    m.mat.box(0, 1, 0, 2, 4, 2, metal).box(0, 2, 0, 2, 3, 2, sombre).box(-1, 0, -1, 3, 1, 3, sombre);
+    return m.groupe();
+  };
+  const jambes: [THREE.Group, THREE.Group] = [pivot(jambe(), -0.12, 0.4, 0, -0.4), pivot(jambe(), 0.12, 0.4, 0, -0.4)];
+  racine.add(...jambes);
+  const torse = new Modele();
+  torse.mat.box(0, 0, 0, 6, 5, 4, (x, y) => (y === 4 || x === 0 || x === 5 ? couleur : metal));
+  torse.lumiere.box(2, 1, 4, 4, 3, 5, couleur).set(2, 3, 4, 0xffffff);
+  const t = torse.groupe();
+  t.position.y = 0.4;
+  corps.add(t);
+  const unBras = () => {
+    const m = new Modele();
+    m.mat.box(0, 1, 0, 1, 4, 1, metal).box(-1, 0, -1, 2, 1, 2, sombre);
+    return m.groupe();
+  };
+  const bras: [THREE.Group, THREE.Group] = [pivot(unBras(), -0.36, 0.86, 0, -0.4), pivot(unBras(), 0.36, 0.86, 0, -0.4)];
+  corps.add(...bras);
+  const tete = new Modele();
+  tete.mat.box(0, 0, 0, 5, 4, 4, (_x, y) => (y === 3 ? couleur : metal));
+  tete.mat.box(1, 1, 4, 4, 3, 5, 0x1b2733); // écran du visage
+  tete.lumiere.set(1, 2, 5, 0x6fd3ff).set(3, 2, 5, 0x6fd3ff); // yeux
+  tete.mat.box(2, 4, 2, 3, 6, 3, sombre);
+  tete.lumiere.set(2, 6, 2, couleur); // antenne
+  const g = tete.groupe();
+  g.position.y = 0.9;
+  corps.add(g);
+  return { racine, corps, jambes, bras };
+}

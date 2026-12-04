@@ -140,3 +140,20 @@ export function portraitChevre(spatiale: boolean) {
   }
   return cachePnj.get(cle)!;
 }
+
+/** Portrait de robot : tête de métal, écran-visage, yeux lumineux, antenne à la couleur du robot. */
+export function portraitRobot(couleur: number) {
+  const cle = `robot-${couleur}`;
+  if (!cachePnj.has(cle)) {
+    cachePnj.set(cle, canvas((x) => {
+      fondHolo(x);
+      px(x, 15, 2, 2, 5, '#5d6670'); px(x, 14, 1, 4, 2, css(couleur)); // antenne
+      px(x, 8, 7, 16, 15, '#c9ced6'); px(x, 8, 7, 16, 3, css(couleur)); // tête
+      px(x, 10, 11, 12, 8, '#1b2733'); // écran
+      px(x, 12, 13, 3, 3, '#6fd3ff'); px(x, 18, 13, 3, 3, '#6fd3ff'); // yeux
+      px(x, 13, 17, 6, 1, '#6fd3ff'); // bouche
+      px(x, 13, 22, 6, 3, '#5d6670'); px(x, 7, 25, 18, 7, '#c9ced6'); px(x, 14, 27, 4, 3, css(couleur));
+    }));
+  }
+  return cachePnj.get(cle)!;
+}
