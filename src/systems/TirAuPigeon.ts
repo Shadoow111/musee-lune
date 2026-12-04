@@ -9,7 +9,9 @@ import { tir, touche } from '../audio/sons';
 import { ui } from '../ui/Interface';
 import type { Player } from '../entities/Player';
 
-const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+// TEMPORAIRE (tests) : code raccourci. Code complet : ↑ ↑ ↓ ↓ ← → ← → B A
+// const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown'];
 const DUREE = 30; // secondes d'arme
 const REAPPARITION = 3; // secondes avant qu'un drone abattu revienne
 const VITESSE_PIGEON = 2.6; // un pigeon tourne 2,6 fois plus vite qu'un drone
