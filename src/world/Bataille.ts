@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { tank, panneauTexte, type ModeleTank } from './models';
+import { courberScene } from '../engine/courbure';
 
 interface Char {
   camp: 'us' | 'ru';
@@ -28,6 +29,8 @@ export class Bataille {
   private chars: Char[] = [];
   private obus: Obus[] = [];
   private geoObus = new THREE.SphereGeometry(0.14, 6, 4);
+  // Un matériau par camp, partagé par tous les obus (GreenSkill)
+  private matObus = { us: new THREE.MeshBasicMaterial({ color: 0x6fd3ff, toneMapped: false }), ru: new THREE.MeshBasicMaterial({ color: 0xff5a3a, toneMapped: false }) };
 
   constructor(private effet: (x: number, y: number, z: number, couleurs: number[], n: number, vy: number) => void) {
     for (const camp of ['us', 'ru'] as const) {
@@ -89,7 +92,8 @@ export class Bataille {
         const cx = e.x + (Math.random() - 0.5) * 2.5, cz = e.z + (Math.random() - 0.5) * 2.5;
         const duree = 1.6;
         const v = new THREE.Vector3((cx - depart.x) / duree, (GRAVITE * duree) / 2 + (0.2 - depart.y) / duree, (cz - depart.z) / duree);
-        const mesh = new THREE.Mesh(this.geoObus, new THREE.MeshBasicMaterial({ color: c.camp === 'us' ? 0x6fd3ff : 0xff5a3a, toneMapped: false }));
+        const mesh = new THREE.Mesh(this.geoObus, this.matObus[c.camp]);
+        courberScene(mesh);
         mesh.position.copy(depart);
         this.groupe.add(mesh);
         this.obus.push({ mesh, p: depart, v, camp: c.camp });
@@ -120,7 +124,6 @@ export class Bataille {
       this.effet(o.p.x, 0.3, o.p.z, [0xffe03a, 0xff8a1f, 0xffffff, 0x9a9aa2], 14, 1.8);
       for (const c of this.chars) if (c.camp !== o.camp && c.touche <= 0 && Math.hypot(c.x - o.p.x, c.z - o.p.z) < 1.3) c.touche = 1.4;
       o.mesh.removeFromParent();
-      (o.mesh.material as THREE.Material).dispose();
       this.obus.splice(i, 1);
     }
   }

@@ -187,7 +187,21 @@ export class Game implements Jeu {
     await souffle();
 
     (window as unknown as { __jeu: Game }).__jeu = this; // pour les tests automatisés
-    this.renderer.setAnimationLoop(() => this.boucle());
+    // GreenSkill : 60 images par seconde suffisent (au lieu de la fréquence de l'écran, jusqu'à 144 ou 240),
+    // et rien n'est calculé ni dessiné quand l'onglet est caché.
+    const intervalle = 1000 / 60;
+    let derniere = 0;
+    const boucle = (maintenant: number) => {
+      if (maintenant - derniere < intervalle - 1 && !params.has('sanslimite')) return; // ?sanslimite : mesure sans plafond
+      // On avance d'un intervalle fixe : 60 images/s en moyenne, quelle que soit la fréquence de l'écran
+      derniere = maintenant - derniere > intervalle * 2 ? maintenant : derniere + intervalle;
+      this.boucle();
+    };
+    this.renderer.setAnimationLoop(boucle);
+    document.addEventListener('visibilitychange', () => {
+      this.renderer.setAnimationLoop(document.hidden ? null : boucle);
+      this.horloge.getDelta(); // pas de saut de temps au retour
+    });
     progres(100);
   }
 
@@ -257,7 +271,7 @@ export class Game implements Jeu {
 
     this.majCamera(dt);
     this.majCoupoles(dt);
-    if (++this.images % 20 === 0) courberScene(this.scene); // nouveaux objets (Anthica, effets…)
+    this.images++;
     this.compterFps(dt);
     this.renderer.render(this.scene, this.camera);
     clavier.finImage();
@@ -269,7 +283,7 @@ export class Game implements Jeu {
       this.prochaineFilante = 1.2 + Math.random() * 3;
       const lacet = (Math.random() - 0.5) * 1.1, tangage = -0.58 - Math.random() * 0.08;
       const dir = new THREE.Vector3(Math.sin(lacet) * Math.cos(tangage), Math.sin(tangage), -Math.cos(lacet) * Math.cos(tangage));
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(9, 0.35, 0.35), sansCourbure(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, fog: false, toneMapped: false })));
+      const mesh = new THREE.Mesh(Game.geoFilante, sansCourbure(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, fog: false, toneMapped: false })));
       mesh.position.copy(dir.multiplyScalar(320));
       const sens = Math.random() < 0.5 ? -1 : 1;
       mesh.rotation.z = sens * 0.35;
@@ -283,7 +297,7 @@ export class Game implements Jeu {
       (f.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, f.vie * 2);
       if (f.vie <= 0) {
         f.mesh.removeFromParent();
-        f.mesh.geometry.dispose();
+        (f.mesh.material as THREE.Material).dispose();
         this.filantes.splice(i, 1);
       }
     }
@@ -508,9 +522,13 @@ export class Game implements Jeu {
 
   // ---------------------------------------------------------------- Caméra, coupoles, ciel
 
+  private static tmpA = new THREE.Vector3();
+  private static tmpB = new THREE.Vector3();
+  private static DECALAGE_SOLEIL = new THREE.Vector3(-7, 24, 5);
+
   private majCamera(dt: number) {
     if (params.has('vue')) return;
-    if (this.suivre) this.cible.lerp(new THREE.Vector3(this.joueur.x, SOL, this.joueur.z), 1 - Math.exp(-dt * 8));
+    if (this.suivre) this.cible.lerp(Game.tmpA.set(this.joueur.x, SOL, this.joueur.z), 1 - Math.exp(-dt * 8));
     // Zoom : la caméra recule ; brouillard et zone d'ombres s'élargissent d'autant
     const avant = this.zoom;
     this.zoom += (this.zoomCible - this.zoom) * (1 - Math.exp(-dt * 8));
@@ -526,9 +544,9 @@ export class Game implements Jeu {
     }
     this.secousse = Math.max(0, this.secousse - dt);
     const s = this.secousse * 0.6;
-    this.camera.position.copy(this.cible).addScaledVector(DECALAGE_CAMERA, this.zoom).add(new THREE.Vector3((Math.random() - 0.5) * s, 0, (Math.random() - 0.5) * s));
+    this.camera.position.copy(this.cible).addScaledVector(DECALAGE_CAMERA, this.zoom).add(Game.tmpB.set((Math.random() - 0.5) * s, 0, (Math.random() - 0.5) * s));
     this.camera.lookAt(this.cible);
-    this.soleil.position.copy(this.cible).addScaledVector(new THREE.Vector3(-7, 24, 5), this.zoom);
+    this.soleil.position.copy(this.cible).addScaledVector(Game.DECALAGE_SOLEIL, this.zoom);
     this.soleil.target.position.copy(this.cible);
     // La courbure est centrée sur le point regardé (au sol) ; le ciel suit la caméra
     COURBURE.uCentreCourbe.value.set(this.cible.x, SOL, this.cible.z);
@@ -641,6 +659,7 @@ export class Game implements Jeu {
 
   creerAnthica(x: number, z: number) {
     this.anthica ??= new Anthica(x, z);
+    courberScene(this.anthica.objet); // la courbure est appliquée une fois, à l'ajout
     this.scene.add(this.anthica.objet);
     return this.anthica;
   }
@@ -771,11 +790,23 @@ export class Game implements Jeu {
   // ---------------------------------------------------------------- Effets
 
   private static cubeParticule = new THREE.BoxGeometry(0.08, 0.08, 0.08);
+  private static geoFilante = new THREE.BoxGeometry(9, 0.35, 0.35);
+  private static materiauxParticules = new Map<number, THREE.MeshBasicMaterial>();
+
+  /** Un seul matériau par couleur, partagé par toutes les particules (GreenSkill). */
+  private static materiauParticule(couleur: number) {
+    let m = Game.materiauxParticules.get(couleur);
+    if (!m) {
+      m = new THREE.MeshBasicMaterial({ color: couleur, toneMapped: false });
+      Game.materiauxParticules.set(couleur, m);
+    }
+    return m;
+  }
 
   /** Petits cubes lumineux projetés (gravité lunaire : ils retombent lentement). `vy` : vitesse verticale de base. */
   etincelles(x: number, y: number, z: number, couleurs: number[], nombre = 6, vy = 1) {
     for (let i = 0; i < nombre; i++) {
-      const mesh = new THREE.Mesh(Game.cubeParticule, new THREE.MeshBasicMaterial({ color: couleurs[i % couleurs.length], toneMapped: false }));
+      const mesh = new THREE.Mesh(Game.cubeParticule, Game.materiauParticule(couleurs[i % couleurs.length]));
       mesh.position.set(x, y, z);
       courberScene(mesh);
       this.scene.add(mesh);
@@ -796,8 +827,7 @@ export class Game implements Jeu {
       p.mesh.rotation.x += dt * 6;
       p.vie -= dt;
       if (p.vie <= 0) {
-        p.mesh.removeFromParent();
-        (p.mesh.material as THREE.Material).dispose();
+        p.mesh.removeFromParent(); // le matériau est partagé : on ne le détruit pas
         this.particules.splice(i, 1);
       }
     }
