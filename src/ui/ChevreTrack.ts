@@ -1,8 +1,11 @@
-// Tableau de bord CHÈVRE-TRACK (défi « Ctrl+Alt+Lab ») : le jumeau numérique des colliers connectés.
-// Touche T ou borne du hub. Mise à jour en direct (4 fois par seconde), sans bloquer le jeu.
+// Console CHÈVRE-TRACK (défi « Ctrl+Alt+Lab ») : le jumeau numérique des colliers connectés des chèvres.
+// On l'ouvre en utilisant le pupitre du hub (E). Les courbes et les mesures occupent l'essentiel de l'écran.
+// La simulation de dépassement n'existe que dans la console : gros bouton rouge, ou touche X (active
+// seulement quand la console est ouverte). Échap pour quitter.
 
 import { SEUILS, type Mesure } from '../iot/Collier';
 import { CARTE, DOMES, HUB } from '../world/mapData';
+import { ui } from './Interface';
 
 export interface ChevreSuivie {
   nom: string;
@@ -16,85 +19,170 @@ const FICHE = `
   <dl class="fiche">
     <dt>Objet</dt><dd><strong>CHÈVRE-TRACK v2.4</strong> · collier connecté pour chèvres spatiales</dd>
     <dt>Mesures</dt><dd>Fréquence cardiaque (capteur optique au cou), réserve d’oxygène du casque (pression de la bouteille), température corporelle (thermistance), position (balise radio de la base), bonds (accéléromètre)</dd>
-    <dt>Installé</dt><dd>Au cou de chaque chèvre et biquette de la base Séléné, relié aux bornes du musée</dd>
+    <dt>Installé</dt><dd>Au cou de chaque chèvre et biquette de la base Séléné ; ce pupitre du hub les supervise toutes</dd>
     <dt>Pourquoi</dt><dd>Les chèvres sont les derniers êtres vivants de la station : tous les habitants sont des robots. Leur oxygène ne pardonne pas. Le collier prévient avant qu’il soit trop tard et envoie un drone de secours, tout seul.</dd>
     <dt>Repères</dt><dd>Chèvre au repos : 70 à 90 bpm, 38,5 à 39,7 °C. Seuils d’alerte : plus de ${SEUILS.fcMax} bpm, moins de ${SEUILS.o2Min} % d’O₂, plus de ${SEUILS.tempMax} °C.</dd>
   </dl>`;
 
-class TableauChevreTrack {
+/** Une grande courbe de 60 s : valeur actuelle en gros, seuil en pointillés, zone d'alerte teintée. */
+interface Serie {
+  titre: string;
+  unite: string;
+  min: number;
+  max: number;
+  seuil: number;
+  alerteAuDessus: boolean;
+  couleur: string;
+  valeur: (m: Mesure) => number;
+  decimales: number;
+}
+
+const SERIES: Serie[] = [
+  { titre: 'Rythme cardiaque', unite: 'bpm', min: 40, max: 200, seuil: SEUILS.fcMax, alerteAuDessus: true, couleur: '#ff5a6e', valeur: (m) => m.fc, decimales: 0 },
+  { titre: 'Oxygène du casque', unite: '%', min: 0, max: 100, seuil: SEUILS.o2Min, alerteAuDessus: false, couleur: '#2fe6ff', valeur: (m) => m.o2, decimales: 1 },
+  { titre: 'Température corporelle', unite: '°C', min: 37.5, max: 41.5, seuil: SEUILS.tempMax, alerteAuDessus: true, couleur: '#ffb04a', valeur: (m) => m.temp, decimales: 2 },
+];
+
+class ConsoleChevreTrack {
   private racine = document.createElement('section');
   private liste = document.createElement('ul');
-  private jauges = document.createElement('div');
-  private courbe = document.createElement('canvas');
+  private courbes: { serie: Serie; canvas: HTMLCanvasElement; valeur: HTMLElement; bloc: HTMLElement }[] = [];
   private carte = document.createElement('canvas');
   private journalEl = document.createElement('ol');
   private bandeau = document.createElement('p');
+  private titreChevre = document.createElement('p');
   private selection = 0;
   private chevres: ChevreSuivie[] = [];
   private prochaine = 0;
+  private prochainEcran = 0;
   ouvert = false;
 
   constructor() {
     this.racine.className = 'chevretrack';
-    this.racine.setAttribute('aria-label', 'Tableau de bord CHÈVRE-TRACK');
+    this.racine.setAttribute('role', 'dialog');
+    this.racine.setAttribute('aria-label', 'Console CHÈVRE-TRACK');
     this.racine.hidden = true;
+
     const entete = document.createElement('header');
     entete.innerHTML = `<h2>🐐 CHÈVRE-TRACK <span class="direct">● en direct</span></h2>`;
-    const boutons = document.createElement('div');
-    const simuler = document.createElement('button');
-    simuler.type = 'button';
-    simuler.className = 'danger';
-    simuler.textContent = 'Simuler un dépassement';
-    simuler.addEventListener('click', () => this.chevres[this.selection]?.capteurs.simulerDepassement());
-    const fermer = document.createElement('button');
-    fermer.type = 'button';
-    fermer.textContent = 'Fermer (T)';
-    fermer.addEventListener('click', () => this.basculer(false));
-    boutons.append(simuler, fermer);
-    entete.append(boutons);
-    const details = document.createElement('details');
-    details.innerHTML = `<summary>Fiche de l’objet</summary>${FICHE}`;
+    const quitter = document.createElement('button');
+    quitter.type = 'button';
+    quitter.textContent = 'Quitter la console (Échap)';
+    quitter.addEventListener('click', () => this.fermer());
+    entete.append(quitter);
+
     this.bandeau.className = 'bandeau';
     this.bandeau.setAttribute('role', 'alert');
-    this.courbe.width = 520;
-    this.courbe.height = 170;
+    this.titreChevre.className = 'titre-chevre';
+
+    // Écran principal : trois grandes courbes
+    const ecran = document.createElement('div');
+    ecran.className = 'ecran';
+    ecran.append(this.titreChevre);
+    for (const serie of SERIES) {
+      const bloc = document.createElement('div');
+      bloc.className = 'courbe';
+      const tete = document.createElement('div');
+      tete.className = 'tete';
+      const valeur = document.createElement('strong');
+      tete.innerHTML = `<span>${serie.titre}</span>`;
+      tete.append(valeur);
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 120;
+      const trace = document.createElement('div');
+      trace.className = 'trace';
+      trace.append(canvas);
+      bloc.append(tete, trace);
+      ecran.append(bloc);
+      this.courbes.push({ serie, canvas, valeur, bloc });
+    }
+
+    // Colonne latérale : chèvres, carte, journal
+    const cote = document.createElement('aside');
+    const t1 = document.createElement('h3');
+    t1.textContent = 'Chèvres suivies';
     this.carte.width = 260;
     this.carte.height = 230;
-    const grille = document.createElement('div');
-    grille.className = 'grille';
-    const gauche = document.createElement('div');
-    gauche.append(this.liste);
-    const centre = document.createElement('div');
-    centre.append(this.jauges, this.courbe);
-    const droite = document.createElement('div');
-    const titreJournal = document.createElement('h3');
-    titreJournal.textContent = 'Journal';
-    droite.append(this.carte, titreJournal, this.journalEl);
-    grille.append(gauche, centre, droite);
-    this.racine.append(entete, details, this.bandeau, grille);
+    const t2 = document.createElement('h3');
+    t2.textContent = 'Journal';
+    cote.append(t1, this.liste, this.carte, t2, this.journalEl);
+
+    // Pupitre : le gros bouton rouge, seul moyen de simuler un dépassement
+    const pupitre = document.createElement('div');
+    pupitre.className = 'pupitre';
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.className = 'gros-bouton';
+    bouton.innerHTML = '<span>SIMULER UN DÉPASSEMENT</span><kbd>X</kbd>';
+    bouton.addEventListener('click', () => this.simuler());
+    const details = document.createElement('details');
+    details.innerHTML = `<summary>Fiche de l’objet</summary>${FICHE}`;
+    pupitre.append(details, bouton);
+
+    const corps = document.createElement('div');
+    corps.className = 'corps';
+    corps.append(ecran, cote);
+    this.racine.append(entete, this.bandeau, corps, pupitre);
   }
 
   attacher() {
     document.getElementById('interface')!.append(this.racine);
   }
 
-  basculer(ouvrir = !this.ouvert) {
-    this.ouvert = ouvrir;
-    this.racine.hidden = !ouvrir;
-    if (ouvrir) this.dessiner();
+  // Touches réservées à la console : X simule un dépassement, Échap ferme
+  private clavier = (e: KeyboardEvent) => {
+    if (e.code === 'KeyX') this.simuler();
+    else if (e.key === 'Escape') this.fermer();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      this.selection = (this.selection + (e.key === 'ArrowDown' ? 1 : this.chevres.length - 1)) % this.chevres.length;
+      this.dessiner();
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
+  ouvrir() {
+    if (this.ouvert) return;
+    this.ouvert = true;
+    ui.enDialogue = true; // le joueur reste devant le pupitre
+    this.racine.hidden = false;
+    addEventListener('keydown', this.clavier, true);
+    this.dessiner();
+    (this.racine.querySelector('.gros-bouton') as HTMLButtonElement).focus();
+  }
+
+  fermer() {
+    if (!this.ouvert) return;
+    this.ouvert = false;
+    ui.enDialogue = false;
+    this.racine.hidden = true;
+    removeEventListener('keydown', this.clavier, true);
+  }
+
+  private simuler() {
+    const c = this.chevres[this.selection];
+    if (!c) return;
+    c.capteurs.simulerDepassement();
+    this.journal(`${c.nom} : dépassement simulé depuis la console`);
+    this.dessiner();
   }
 
   journal(message: string) {
     const li = document.createElement('li');
-    const h = new Date().toLocaleTimeString('fr-FR');
-    li.textContent = `${h} · ${message}`;
+    li.textContent = `${new Date().toLocaleTimeString('fr-FR')} · ${message}`;
     this.journalEl.prepend(li);
     while (this.journalEl.children.length > 30) this.journalEl.lastChild!.remove();
   }
 
-  /** Appelé à chaque image ; le tableau ne se redessine que 4 fois par seconde. */
-  update(dt: number, chevres: ChevreSuivie[]) {
+  /** Appelé à chaque image : console redessinée 4 fois par seconde, écran 3D du pupitre 2 fois par seconde. */
+  update(dt: number, chevres: ChevreSuivie[], ecran3D?: { ecran: HTMLCanvasElement; texture: { needsUpdate: boolean } }) {
     this.chevres = chevres;
+    if (ecran3D && (this.prochainEcran -= dt) <= 0) {
+      this.prochainEcran = 0.5;
+      this.dessinerEcran3D(ecran3D.ecran);
+      ecran3D.texture.needsUpdate = true;
+    }
     if (!this.ouvert || (this.prochaine -= dt) > 0) return;
     this.prochaine = 0.25;
     this.dessiner();
@@ -103,14 +191,14 @@ class TableauChevreTrack {
   private dessiner() {
     const ch = this.chevres;
     if (!ch.length) return;
-    // Liste des chèvres et leur état
+    // Liste des chèvres
     this.liste.innerHTML = '';
     ch.forEach((c, i) => {
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `${i === this.selection ? 'choisie' : ''} ${c.capteurs.alerte ? 'en-alerte' : ''}`;
-      b.innerHTML = `<span class="pastille"></span>${c.nom}<small>${c.espece}</small>`;
+      b.innerHTML = `<span class="pastille"></span>${c.nom} <small>${Math.round(c.capteurs.lecture.fc)} bpm · ${Math.round(c.capteurs.lecture.o2)} %</small>`;
       b.addEventListener('click', () => {
         this.selection = i;
         this.dessiner();
@@ -118,57 +206,83 @@ class TableauChevreTrack {
       li.append(b);
       this.liste.append(li);
     });
-    const c = ch[this.selection];
-    const m = c.capteurs.lecture;
     // Bandeau d'alerte
     const alertes = ch.filter((x) => x.capteurs.alerte);
     this.bandeau.hidden = !alertes.length;
     this.bandeau.textContent = alertes.map((x) => `⚠ ${x.nom} : ${x.capteurs.alerte}${x.capteurs.recharge || x.capteurs.calmer ? ' · drone de secours sur place' : ' · drone de secours en route'}`).join('   ');
-    // Jauges
-    const jauge = (titre: string, valeur: string, pct: number, alerte: boolean) =>
-      `<div class="jauge ${alerte ? 'alerte' : ''}"><span>${titre}</span><strong>${valeur}</strong><i style="--p:${Math.max(0, Math.min(100, pct))}%"></i></div>`;
-    this.jauges.innerHTML =
-      jauge('Rythme cardiaque', `${m.fc} bpm`, (m.fc / 200) * 100, m.fc > SEUILS.fcMax) +
-      jauge('Oxygène du casque', `${m.o2.toFixed(1)} %`, m.o2, m.o2 < SEUILS.o2Min) +
-      jauge('Température', `${m.temp.toFixed(2)} °C`, ((m.temp - 37) / 5) * 100, m.temp > SEUILS.tempMax);
-    this.dessinerCourbe(c);
+    // Les trois courbes de la chèvre sélectionnée
+    const c = ch[this.selection];
+    this.titreChevre.innerHTML = `<strong>${c.nom}</strong> · ${c.espece} · position ${c.x.toFixed(0)} ; ${c.z.toFixed(0)}${c.capteurs.alerte ? ' · <em>EN ALERTE</em>' : ' · constantes normales'}`;
+    const m = c.capteurs.lecture;
+    for (const k of this.courbes) {
+      const v = k.serie.valeur(m);
+      const enAlerte = k.serie.alerteAuDessus ? v > k.serie.seuil : v < k.serie.seuil;
+      k.valeur.textContent = `${v.toFixed(k.serie.decimales)} ${k.serie.unite}`;
+      k.bloc.classList.toggle('alerte', enAlerte);
+      this.dessinerSerie(k.canvas, k.serie, c.capteurs.historique);
+    }
     this.dessinerCarte(ch);
   }
 
-  /** Courbes des 60 dernières secondes : rythme cardiaque et oxygène, avec leurs seuils. */
-  private dessinerCourbe(c: ChevreSuivie) {
-    const x = this.courbe.getContext('2d')!;
-    const L = this.courbe.width, H = this.courbe.height, marge = 28;
-    x.clearRect(0, 0, L, H);
-    x.fillStyle = '#0d1220';
+  /** Courbe de 60 s avec grille, seuil en pointillés et zone d'alerte teintée. */
+  private dessinerSerie(cv: HTMLCanvasElement, s: Serie, h: Mesure[]) {
+    // Le canvas prend sa taille réelle d'affichage : pas de texte ni de courbe étirés
+    const r = devicePixelRatio || 1, lw = Math.max(1, Math.round(cv.clientWidth * r)), lh = Math.max(1, Math.round(cv.clientHeight * r));
+    if (cv.width !== lw || cv.height !== lh) {
+      cv.width = lw;
+      cv.height = lh;
+    }
+    const x = cv.getContext('2d')!;
+    x.setTransform(r, 0, 0, r, 0, 0);
+    const L = cv.width / r, H = cv.height / r, mg = 44, haut = 8, bas = 18;
+    const py = (v: number) => haut + (1 - (v - s.min) / (s.max - s.min)) * (H - haut - bas);
+    const px = (i: number) => mg + (i / 119) * (L - mg - 8);
+    x.fillStyle = '#07110c';
     x.fillRect(0, 0, L, H);
-    const h = c.capteurs.historique;
-    const px = (i: number) => marge + (i / 119) * (L - marge - 8);
-    const trace = (val: (m: Mesure) => number, max: number, couleur: string, seuil: number) => {
-      const py = (v: number) => H - 18 - (v / max) * (H - 30);
-      x.setLineDash([4, 4]);
-      x.strokeStyle = couleur + '88';
-      x.beginPath();
-      x.moveTo(marge, py(seuil));
-      x.lineTo(L - 8, py(seuil));
-      x.stroke();
-      x.setLineDash([]);
-      x.strokeStyle = couleur;
-      x.lineWidth = 2;
-      x.beginPath();
-      h.forEach((m, i) => (i ? x.lineTo(px(i + 120 - h.length), py(val(m))) : x.moveTo(px(120 - h.length), py(val(m)))));
-      x.stroke();
-    };
-    trace((m) => m.fc, 200, '#ff5a6e', SEUILS.fcMax);
-    trace((m) => m.o2, 100, '#2fe6ff', SEUILS.o2Min);
-    x.fillStyle = '#b9c3e6';
+    // Zone d'alerte
+    x.fillStyle = 'rgba(255,48,48,0.12)';
+    if (s.alerteAuDessus) x.fillRect(mg, haut, L - mg - 8, py(s.seuil) - haut);
+    else x.fillRect(mg, py(s.seuil), L - mg - 8, H - bas - py(s.seuil));
+    // Grille et graduations
+    x.strokeStyle = '#1c2e22';
+    x.fillStyle = '#7d8590';
     x.font = '11px monospace';
-    x.fillText('−60 s', marge, H - 4);
-    x.fillText('maintenant', L - 78, H - 4);
-    x.fillStyle = '#ff5a6e';
-    x.fillText('bpm', 4, 14);
-    x.fillStyle = '#2fe6ff';
-    x.fillText('O₂ %', 4, 28);
+    const pas = H < 110 ? 2 : 4; // moins de graduations quand la courbe est petite
+    for (let k = 0; k <= pas; k++) {
+      const v = s.min + ((s.max - s.min) * k) / pas;
+      x.beginPath();
+      x.moveTo(mg, py(v));
+      x.lineTo(L - 8, py(v));
+      x.stroke();
+      x.fillText(v.toFixed(s.max - s.min < 10 ? 1 : 0), 4, py(v) + 4);
+    }
+    for (let sec = 0; sec <= 60; sec += 10) {
+      const xx = mg + (sec / 60) * (L - mg - 8);
+      x.beginPath();
+      x.moveTo(xx, haut);
+      x.lineTo(xx, H - bas);
+      x.stroke();
+      x.fillText(sec === 60 ? 'maintenant' : `−${60 - sec} s`, Math.min(xx - 10, L - 70), H - 4);
+    }
+    // Seuil
+    x.setLineDash([6, 5]);
+    x.strokeStyle = '#ff3030';
+    x.beginPath();
+    x.moveTo(mg, py(s.seuil));
+    x.lineTo(L - 8, py(s.seuil));
+    x.stroke();
+    x.setLineDash([]);
+    // Courbe
+    x.strokeStyle = s.couleur;
+    x.lineWidth = 2.5;
+    x.beginPath();
+    h.forEach((m, i) => {
+      const xx = px(i + 120 - h.length), yy = py(Math.max(s.min, Math.min(s.max, s.valeur(m))));
+      if (i) x.lineTo(xx, yy);
+      else x.moveTo(xx, yy);
+    });
+    x.stroke();
+    x.lineWidth = 1;
   }
 
   /** Carte de la base : dômes et position de chaque chèvre (rouge si en alerte). */
@@ -176,9 +290,9 @@ class TableauChevreTrack {
     const x = this.carte.getContext('2d')!;
     const L = this.carte.width, H = this.carte.height;
     const e = Math.min(L / CARTE.largeur, H / CARTE.hauteur);
-    x.fillStyle = '#0d1220';
+    x.fillStyle = '#07110c';
     x.fillRect(0, 0, L, H);
-    x.strokeStyle = '#59626c';
+    x.strokeStyle = '#2f4a38';
     for (const d of [HUB, ...DOMES]) {
       x.beginPath();
       x.arc(d.cx * e, d.cy * e, d.r * e, 0, Math.PI * 2);
@@ -191,6 +305,43 @@ class TableauChevreTrack {
       x.fill();
     });
   }
+
+  /** Écran du pupitre, visible dans le monde 3D : état général et courbe de la chèvre sélectionnée. */
+  private dessinerEcran3D(cv: HTMLCanvasElement) {
+    const x = cv.getContext('2d')!;
+    const L = cv.width, H = cv.height;
+    x.fillStyle = '#07110c';
+    x.fillRect(0, 0, L, H);
+    const ch = this.chevres;
+    if (!ch.length) return;
+    const alertes = ch.filter((c) => c.capteurs.alerte).length;
+    x.font = 'bold 15px monospace';
+    x.fillStyle = alertes ? '#ff3030' : '#45f07a';
+    x.fillText(alertes ? `⚠ ${alertes} ALERTE${alertes > 1 ? 'S' : ''}` : 'CHÈVRE-TRACK · OK', 8, 18);
+    x.fillStyle = '#b9c3e6';
+    x.font = '11px monospace';
+    x.fillText(`${ch.length} colliers en ligne`, 8, 34);
+    const c = ch[this.selection];
+    const h = c.capteurs.historique;
+    x.fillText(`${c.nom} : ${Math.round(c.capteurs.lecture.fc)} bpm · O2 ${Math.round(c.capteurs.lecture.o2)} %`, 8, 50);
+    x.strokeStyle = '#ff5a6e';
+    x.lineWidth = 2;
+    x.beginPath();
+    h.forEach((m, i) => {
+      const xx = 8 + (i / 119) * (L - 16), yy = H - 8 - ((m.fc - 40) / 160) * (H - 66);
+      if (i) x.lineTo(xx, yy);
+      else x.moveTo(xx, yy);
+    });
+    x.stroke();
+    x.strokeStyle = '#2fe6ff';
+    x.beginPath();
+    h.forEach((m, i) => {
+      const xx = 8 + (i / 119) * (L - 16), yy = H - 8 - (m.o2 / 100) * (H - 66);
+      if (i) x.lineTo(xx, yy);
+      else x.moveTo(xx, yy);
+    });
+    x.stroke();
+  }
 }
 
-export const chevreTrack = new TableauChevreTrack();
+export const chevreTrack = new ConsoleChevreTrack();

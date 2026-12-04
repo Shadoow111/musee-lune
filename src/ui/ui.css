@@ -270,46 +270,83 @@
 @keyframes entree-rick { from { transform: scale(1.15); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rickroll { animation: none; } }
 
-/* CHÈVRE-TRACK : tableau de bord du collier connecté (jumeau numérique) */
+/* CHÈVRE-TRACK : console du pupitre (jumeau numérique). Les courbes occupent l'essentiel de l'écran. */
 .chevretrack {
   position: absolute;
-  inset: 4% 3% 4% 3%;
-  overflow: auto;
-  padding: 0.8em 1em;
-  background: #0a0f1cf2;
-  border: 4px solid #45f07a;
-  box-shadow: 0 0 0 3px #07080f, 6px 6px 0 3px #000;
+  inset: 2.5% 2%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  padding: 0.7em 0.9em;
+  background: #2a2f3a;
+  border: 6px solid #4a5160;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 3px #1b1f28, 0 0 0 3px #07080f, 8px 8px 0 3px #000;
   pointer-events: auto;
-  font-size: 0.7em;
+  font-size: 0.68em;
   font-weight: 400;
+  overflow: hidden;
 }
 .chevretrack[hidden] { display: none; }
-.chevretrack header { display: flex; justify-content: space-between; align-items: center; gap: 1em; flex-wrap: wrap; }
-.chevretrack h2 { margin: 0; color: #45f07a; font-size: 1.5em; }
-.chevretrack h3 { margin: 0.6em 0 0.3em; color: #b9c3e6; }
+.chevretrack header { display: flex; justify-content: space-between; align-items: center; }
+.chevretrack h2 { margin: 0; color: #45f07a; font-size: 1.4em; letter-spacing: 0.05em; }
+.chevretrack h3 { margin: 0.4em 0 0.2em; color: #7fbf8f; font-size: 0.9em; text-transform: uppercase; }
 .chevretrack .direct { color: #ff3030; font-size: 0.6em; animation: clignote 1s steps(2) infinite; }
-.chevretrack button { font: inherit; font-weight: 700; cursor: pointer; padding: 0.4em 0.9em; border: 2px solid #59626c; background: #1c2230; color: #f2f4f7; margin-left: 0.4em; }
-.chevretrack button.danger { border-color: #ff3030; background: #3a1018; }
-.chevretrack button:focus-visible { outline: 3px solid #ffe03a; }
-.chevretrack details { margin: 0.5em 0; }
+.chevretrack button { font: inherit; font-weight: 700; cursor: pointer; padding: 0.35em 0.8em; border: 2px solid #59626c; background: #1c2230; color: #f2f4f7; }
+.chevretrack button:focus-visible { outline: 3px solid #ffe03a; outline-offset: 2px; }
+.chevretrack .bandeau { margin: 0; padding: 0.35em 0.8em; background: #3a1018; border: 2px solid #ff3030; color: #ffd0d6; font-weight: 700; }
+.chevretrack .bandeau[hidden] { display: none; }
+.chevretrack .corps { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 3fr) minmax(12em, 1fr); gap: 0.6em; }
+/* L'écran : fond vert sombre, lignes de balayage */
+.chevretrack .ecran {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  padding: 0.5em;
+  background: repeating-linear-gradient(0deg, #0b1a10 0 2px, #07110c 2px 4px);
+  border: 4px solid #111;
+  border-radius: 6px;
+  box-shadow: inset 0 0 18px #000;
+  color: #c9ffd9;
+}
+.chevretrack .titre-chevre { margin: 0; }
+.chevretrack .titre-chevre em { color: #ff3030; font-style: normal; font-weight: 700; }
+.chevretrack .courbe { flex: 1; min-height: 0; display: flex; flex-direction: column; border-left: 4px solid #45f07a; padding-left: 0.4em; }
+.chevretrack .courbe.alerte { border-left-color: #ff3030; }
+.chevretrack .courbe .tete { display: flex; justify-content: space-between; align-items: baseline; }
+.chevretrack .courbe .tete strong { font-size: 1.7em; color: #ffffff; }
+.chevretrack .courbe.alerte .tete strong { color: #ff5a5a; animation: clignote 0.6s steps(2) infinite; }
+.chevretrack .courbe .trace { flex: 1; min-height: 50px; position: relative; }
+.chevretrack .courbe canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chevretrack aside { min-height: 0; overflow: auto; padding: 0.4em; background: #1b1f28; border-radius: 6px; }
+.chevretrack ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2em; }
+.chevretrack ul button { width: 100%; text-align: left; padding: 0.25em 0.5em; font-weight: 700; }
+.chevretrack ul button small { color: #7d8590; font-weight: 400; }
+.chevretrack ul button.choisie { border-color: #ffe03a; }
+.chevretrack .pastille { display: inline-block; width: 0.6em; height: 0.6em; margin-right: 0.4em; border-radius: 50%; background: #45f07a; }
+.chevretrack .en-alerte .pastille { background: #ff3030; animation: clignote 0.5s steps(2) infinite; }
+.chevretrack aside canvas { width: 100%; height: auto; margin-top: 0.5em; border: 1px solid #2f4a38; }
+.chevretrack ol { margin: 0; padding-left: 1.1em; color: #dff4ff; font-size: 0.9em; }
+/* Le pupitre : fiche de l'objet et gros bouton rouge */
+.chevretrack .pupitre { display: flex; justify-content: space-between; align-items: center; gap: 1em; padding-top: 0.3em; border-top: 3px solid #1b1f28; }
+.chevretrack .pupitre details { flex: 1; max-height: 9em; overflow: auto; }
 .chevretrack summary { cursor: pointer; color: #ffe03a; }
-.chevretrack .fiche { display: grid; grid-template-columns: max-content 1fr; gap: 0.2em 1em; margin: 0.5em 0; }
+.chevretrack .fiche { display: grid; grid-template-columns: max-content 1fr; gap: 0.15em 0.8em; margin: 0.4em 0; }
 .chevretrack .fiche dt { color: #45f07a; font-weight: 700; }
 .chevretrack .fiche dd { margin: 0; }
-.chevretrack .bandeau { margin: 0.4em 0; padding: 0.4em 0.8em; background: #3a1018; border: 2px solid #ff3030; color: #ffd0d6; font-weight: 700; }
-.chevretrack .bandeau[hidden] { display: none; }
-.chevretrack .grille { display: grid; grid-template-columns: minmax(10em, 1fr) minmax(0, 2.2fr) minmax(0, 1.2fr); gap: 1em; }
-.chevretrack ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.25em; }
-.chevretrack ul button { width: 100%; margin: 0; text-align: left; display: grid; grid-template-columns: 1em 1fr; column-gap: 0.4em; }
-.chevretrack ul button small { grid-column: 2; color: #7d8590; font-weight: 400; }
-.chevretrack ul button.choisie { border-color: #ffe03a; }
-.chevretrack .pastille { width: 0.7em; height: 0.7em; margin-top: 0.3em; border-radius: 50%; background: #45f07a; }
-.chevretrack .en-alerte .pastille { background: #ff3030; animation: clignote 0.5s steps(2) infinite; }
-.chevretrack .jauge { display: grid; grid-template-columns: 1fr auto; padding: 0.3em 0.6em; margin-bottom: 0.4em; background: #141b2c; border-left: 4px solid #45f07a; }
-.chevretrack .jauge strong { font-size: 1.4em; }
-.chevretrack .jauge i { grid-column: 1 / -1; height: 0.4em; margin-top: 0.2em; background: linear-gradient(90deg, #45f07a var(--p), #1c2230 var(--p)); }
-.chevretrack .jauge.alerte { border-left-color: #ff3030; background: #2a1018; }
-.chevretrack .jauge.alerte i { background: linear-gradient(90deg, #ff3030 var(--p), #1c2230 var(--p)); }
-.chevretrack canvas { width: 100%; height: auto; display: block; image-rendering: auto; border: 1px solid #2a3040; }
-.chevretrack ol { margin: 0; padding-left: 1.2em; max-height: 9em; overflow: auto; color: #dff4ff; }
-@media (max-width: 700px) { .chevretrack .grille { grid-template-columns: 1fr; } }
+.chevretrack .gros-bouton {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.6em 1.2em;
+  border: 4px solid #5a0a0a;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #ff6a6a, #c81818 60%, #8a1010);
+  color: #ffffff;
+  font-size: 1.15em;
+  box-shadow: 0 5px 0 #5a0a0a, 0 0 18px #ff303066;
+}
+.chevretrack .gros-bouton:active { transform: translateY(4px); box-shadow: 0 1px 0 #5a0a0a; }
+.chevretrack .gros-bouton kbd { padding: 0.1em 0.45em; background: #ffffff; color: #8a1010; border-radius: 3px; }
+@media (max-width: 700px) { .chevretrack .corps { grid-template-columns: 1fr; } }
