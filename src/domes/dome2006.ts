@@ -21,9 +21,12 @@ export function installer(jeu: Jeu) {
   decorer(jeu, '2006', M.televiseur(1), -4.5, -3, 0.6, 0.5);
   decorer(jeu, '2006', M.televiseur(2), 4.5, -3, 0.6, -0.5);
   decorer(jeu, '2006', M.portable(), -4.5, 2.5, 0.6, 0.8);
-  decorer(jeu, '2006', M.pouf(hex(PAL.orange)), 3.5, 3, 0.4);
-  decorer(jeu, '2006', M.pouf(hex(PAL.magenta)), 4.8, 1.8, 0.4);
-  decorer(jeu, '2006', M.pouf(hex(PAL.cyan)), 2.2, 4.3, 0.4);
+  // Poufs contre la paroi sud, tournés vers les téléviseurs (le dossier côté paroi)
+  [[110, PAL.orange], [90, PAL.magenta], [70, PAL.cyan]].forEach(([deg, c]) => {
+    const a = ((deg as number) * Math.PI) / 180, r = 6.3;
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+    decorer(jeu, '2006', M.pouf(hex(c as string)), dx, dz, 0.5, Math.atan2(-dx, -dz));
+  });
 
   decorer(jeu, '2006', M.colonneCD(), 5.5, -0.5, 0.3);
   decorer(jeu, '2006', M.colonneCD(), -6, -0.5, 0.3);

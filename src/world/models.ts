@@ -414,10 +414,35 @@ export function portable() {
   return m.groupe();
 }
 
-/** 2006 : gros pouf. */
+/**
+ * 2006 : pouf poire. Dossier relevé à l'arrière (−z), devant bas (+z), assise creusée au milieu
+ * (plus foncée, bordée d'une couture claire) : on voit tout de suite où l'on s'assoit.
+ */
 export function pouf(couleur: number) {
   const m = new Modele();
-  m.mat.boule(0, 2, 0, 3.6, (_x, y) => (y >= 4 ? teinte(couleur, 0.25) : couleur));
+  const clair = teinte(couleur, 0.3), fonce = teinte(couleur, -0.3), couture = teinte(couleur, 0.55);
+  const R = 5;
+  for (let x = -R; x <= R; x++) {
+    for (let z = -R; z <= R; z++) {
+      const d = Math.hypot(x, z * 1.05);
+      if (d > R) continue;
+      // Hauteur : bas devant, dossier qui monte vers l'arrière, bord arrondi
+      const dossier = z < -1 ? Math.min(5, (-z - 1) * 1.6) : 0;
+      const bord = d > R - 1 ? -1 : 0;
+      let h = 3 + dossier + bord;
+      // Assise : un creux ovale au centre, légèrement vers l'avant
+      const dAssise = Math.hypot(x / 2.6, (z - 0.8) / 2.2);
+      const creux = dAssise < 1;
+      if (creux) h -= 1;
+      for (let y = 0; y < h; y++) {
+        let c = y === 0 ? fonce : couleur;
+        if (y === h - 1) c = creux ? fonce : clair; // dessus : assise foncée, rebord clair
+        if (y === h - 1 && !creux && dAssise < 1.35) c = couture; // couture autour de l'assise
+        if (y === 1 && (x + z) % 3 === 0 && d > R - 1.5) c = fonce; // plis sur les côtés
+        m.mat.set(x, y, z, c);
+      }
+    }
+  }
   return m.groupe();
 }
 
