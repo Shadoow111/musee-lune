@@ -77,6 +77,7 @@ export class Game implements Jeu {
   private pnjs: Pnj[] = [];
   private chevres: Chevre[] = [];
   private suivies: (ChevreSuivie & { chevre: Chevre })[] = []; // CHÈVRE-TRACK
+  private ecranPupitre?: { ecran: HTMLCanvasElement; texture: THREE.CanvasTexture };
   private secours = new Map<Chevre, { drone: THREE.Object3D; t: number; phase: 'arrivee' | 'soin' | 'depart'; depart: THREE.Vector3 }>();
   private drones: Drone[] = [];
   private filantes: EtoileFilante[] = [];
@@ -254,7 +255,6 @@ export class Game implements Jeu {
     }
     this.majCiel(dt);
     this.majSecours(dt);
-    if (clavier.pressee('KeyT')) chevreTrack.basculer();
     this.bataille.update(dt, t);
     this.missiles.update(dt);
 
@@ -472,16 +472,17 @@ export class Game implements Jeu {
     }
   }
 
-  /** Borne CHÈVRE-TRACK dans le hub, près des chèvres (le tableau s'ouvre aussi avec T). */
+  /** Pupitre CHÈVRE-TRACK dans le hub, près des chèvres : écran 3D en direct, et la console s'ouvre avec E. */
   private creerBorneChevreTrack() {
     chevreTrack.attacher();
-    const x = HUB.cx + 8.5, z = HUB.cy + 9.5;
-    const borne = M.borne();
-    borne.position.set(x, SOL, z);
-    borne.rotation.y = -0.8;
-    this.monde.racine.add(borne);
-    this.ajouterObstacle(x, z, 0.4);
-    this.interactifs.push({ x, z: z + 0.5, rayon: 1.6, texte: 'Consulter CHÈVRE-TRACK', actif: () => true, agir: () => chevreTrack.basculer(true) });
+    const x = HUB.cx + 8.5, z = HUB.cy + 9.2;
+    const pupitre = M.consoleChevreTrack();
+    pupitre.groupe.position.set(x, SOL, z);
+    this.monde.racine.add(pupitre.groupe);
+    this.ecranPupitre = pupitre;
+    this.ajouterObstacle(x - 0.5, z, 0.55);
+    this.ajouterObstacle(x + 0.5, z, 0.55);
+    this.interactifs.push({ x, z: z + 1.1, rayon: 1.6, texte: 'Utiliser la console CHÈVRE-TRACK', actif: () => true, agir: () => chevreTrack.ouvrir() });
   }
 
   /**
@@ -531,7 +532,7 @@ export class Game implements Jeu {
       }
       sec.drone.rotation.y += dt * 4;
     }
-    chevreTrack.update(dt, this.suivies);
+    chevreTrack.update(dt, this.suivies, this.ecranPupitre);
   }
 
   /** Chèvres et biquettes spatiales dans les dômes, chèvres astronautes dehors. */
@@ -737,7 +738,7 @@ export class Game implements Jeu {
 
   majCommandes() {
     if (this.enVol) return ui.majCommandes(['ZQSD : piloter', 'Espace : turbo (backflip !)', 'F : descendre'], true);
-    const extra = ['Molette : zoom', 'T : CHÈVRE-TRACK'];
+    const extra = ['Molette : zoom'];
     if (progression.a('fusee')) extra.push('F : mini-fusée');
     if (progression.a('teleporteur')) extra.push('Clic : se téléporter');
     ui.majCommandes(extra);

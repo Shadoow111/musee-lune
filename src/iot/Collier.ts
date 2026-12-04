@@ -49,7 +49,10 @@ export class Collier {
     this.t += dt;
     // Rythme cardiaque : cible selon l'activité, montée rapide (1,5 s), descente lente (7 s)
     let cible = [78, 98, 150][activite] + this.forcageFc;
-    if (this.calmer) cible = 72;
+    if (this.calmer) {
+      cible = 72;
+      this.forcageFc = 0; // le drone a apaisé la chèvre : le pic simulé est terminé
+    }
     const tau = cible > this.fc ? 1.5 : this.calmer ? 3 : 7;
     this.fc += (cible - this.fc) * (1 - Math.exp(-dt / tau)) + gauss() * 0.4 * Math.sqrt(dt);
     this.forcageFc = Math.max(0, this.forcageFc - dt * 6);

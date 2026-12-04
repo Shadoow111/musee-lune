@@ -1212,3 +1212,28 @@ export function bulleTexte(texte: string, couleur = '#ff3fa4') {
   s.renderOrder = 10;
   return s;
 }
+
+/**
+ * Console CHÈVRE-TRACK : pupitre voxel avec un écran incliné (texture dessinée en direct) et un gros bouton rouge.
+ * `ecran` : le canvas à redessiner ; `texture` : à marquer `needsUpdate` après chaque dessin.
+ */
+export function consoleChevreTrack() {
+  const m = new Modele();
+  m.mat.box(-9, 0, -4, 9, 9, 5, (x, y) => (y === 8 ? 0x9aa3ae : Math.abs(x) === 9 ? 0x3a3d48 : 0x4a5160)); // corps
+  for (let z = -4; z < 1; z++) m.mat.box(-9, 9, z, 9, 9 + (z + 4) * -1 + 5, z + 1, (x) => (Math.abs(x) === 9 ? 0x3a3d48 : 0x2a2d33)); // dossier d'écran
+  m.mat.box(-8, 9, 1, 8, 10, 5, 0x3a3d48); // plan de travail
+  m.mat.box(3, 10, 2, 7, 11, 5, 0x8a1010); // socle du bouton
+  m.lumiere.box(4, 11, 3, 6, 12, 5, 0xff3030); // gros bouton rouge
+  m.lumiere.set(-6, 10, 3, 0x45f07a).set(-4, 10, 3, 0xffe03a).set(-2, 10, 3, 0x2fe6ff); // voyants
+  const groupe = m.groupe();
+  const ecran = document.createElement('canvas');
+  ecran.width = 256;
+  ecran.height = 128;
+  const texture = new THREE.CanvasTexture(ecran);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const dalle = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.55), new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }));
+  dalle.position.set(0, 1.27, -0.18);
+  dalle.rotation.x = -0.78;
+  groupe.add(dalle);
+  return { groupe, ecran, texture };
+}
