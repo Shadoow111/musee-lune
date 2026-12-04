@@ -1,9 +1,7 @@
-// Personnages non joueurs qui se baladent. Sur la Lune, ce sont des hologrammes de visiteurs
-// enregistrés en 2046 ; sur Terre, des humains de 2026. Ils s'arrêtent et se tournent vers le joueur
+// Les habitants de la station, tous des robots, se baladent. Ils s'arrêtent et se tournent vers le joueur
 // quand il approche, et donnent des indices sur l'époque et sur la suite de l'aventure.
 
-import * as THREE from 'three';
-import { personnage, type Astronaute } from '../world/models';
+import { robot, type Astronaute } from '../world/models';
 import { SOL } from '../world/WorldRenderer';
 
 export interface DefPnj {
@@ -29,24 +27,10 @@ export class Pnj {
   private t = Math.random() * 10;
 
   constructor(public def: DefPnj) {
-    const c = def.couleurs;
-    this.modele = personnage(c.tenue, c.peau, c.cheveux, c.pantalon, c.chapeau);
+    this.modele = robot(def.couleurs.tenue, def.id === 'sacha' ? 0.8 : 1);
     this.x = def.x;
     this.z = def.z;
     this.choisirCible();
-    if (def.hologramme) {
-      // Les visiteurs enregistrés sont des hologrammes bleutés, légèrement transparents
-      this.modele.racine.traverse((o) => {
-        if (!(o instanceof THREE.Mesh)) return;
-        const m = (o.material as THREE.Material).clone() as THREE.MeshStandardMaterial;
-        m.transparent = true;
-        m.opacity = 0.72;
-        m.emissive = new THREE.Color(0x1d5a8a);
-        m.emissiveIntensity = 0.6;
-        o.material = m;
-        o.castShadow = false;
-      });
-    }
   }
 
   get objet() {

@@ -22,7 +22,7 @@ import textesChevres from './data/chevres.json';
 import { Teleporteur } from './systems/Teleport';
 import { ui } from './ui/Interface';
 import { rickroll } from './ui/Rickroll';
-import { portraitPnj, portraitChevre } from './ui/portraits';
+import { portraitRobot, portraitChevre } from './ui/portraits';
 import { dialogue, type Replique } from './systems/DialogueManager';
 import { progression } from './systems/Progress';
 import { installerDomes } from './domes';
@@ -416,18 +416,18 @@ export class Game implements Jeu {
   private creerPnj() {
     const h = HUB, d26 = domeParId('2026'), d46 = domeParId('2046');
     const defs: DefPnj[] = [
-      { id: 'margot', nom: 'Margot, guide', x: h.cx - 7, z: h.cy + 1, rayon: 4, hologramme: true, couleurs: { tenue: hex(PAL.orange), peau: 0xf1c7a0, cheveux: 0x6b3a1e, chapeau: hex(PAL.orange) } },
-      { id: 'sacha', nom: 'Sacha, 9 ans', x: h.cx + 7, z: h.cy - 2, rayon: 4, hologramme: true, couleurs: { tenue: hex(PAL.vert), peau: 0xc98d63, cheveux: 0x1d1a16, pantalon: 0x2a5aa8 } },
-      { id: 'okafor', nom: 'Pr Okafor', x: h.cx + 1, z: h.cy - 10, rayon: 3, hologramme: true, couleurs: { tenue: 0xf2f4f7, peau: 0x7a4e2d, cheveux: 0xd9d9de } },
-      { id: 'ines', nom: 'Inès, technicienne', x: d26.cx - 3, z: d26.cy - 1, rayon: 2.5, hologramme: true, couleurs: { tenue: hex(PAL.magenta), peau: 0xe8b48a, cheveux: 0x2a1a12 } },
-      { id: 'touriste2046', nom: 'Touriste de 2046', x: d46.cx + 2.5, z: d46.cy + 2, rayon: 3, hologramme: true, couleurs: { tenue: hex(PAL.violet), peau: 0xf1c7a0, cheveux: 0xe6d9ff, pantalon: 0xf2f4f7 } },
+      { id: 'margot', nom: 'Margot, robot guide', x: h.cx - 7, z: h.cy + 1, rayon: 4, hologramme: false, couleurs: { tenue: hex(PAL.orange), peau: 0xf1c7a0, cheveux: 0x6b3a1e, chapeau: hex(PAL.orange) } },
+      { id: 'sacha', nom: 'Sacha, petit robot', x: h.cx + 7, z: h.cy - 2, rayon: 4, hologramme: false, couleurs: { tenue: hex(PAL.vert), peau: 0xc98d63, cheveux: 0x1d1a16, pantalon: 0x2a5aa8 } },
+      { id: 'okafor', nom: 'Pr Okafor, robot savant', x: h.cx + 1, z: h.cy - 10, rayon: 3, hologramme: false, couleurs: { tenue: 0xf2f4f7, peau: 0x7a4e2d, cheveux: 0xd9d9de } },
+      { id: 'ines', nom: 'Inès, robot technicienne', x: d26.cx - 3, z: d26.cy - 1, rayon: 2.5, hologramme: false, couleurs: { tenue: hex(PAL.magenta), peau: 0xe8b48a, cheveux: 0x2a1a12 } },
+      { id: 'touriste2046', nom: 'Robot touriste', x: d46.cx + 2.5, z: d46.cy + 2, rayon: 3, hologramme: false, couleurs: { tenue: hex(PAL.violet), peau: 0xf1c7a0, cheveux: 0xe6d9ff, pantalon: 0xf2f4f7 } },
     ];
-    const t = textesPnj as { indicesLune: Record<string, string>; indiceTerre: string; pnj: Record<string, string[]> };
+    const t = textesPnj as { indicesLune: Record<string, string>; pnj: Record<string, string[]> };
     for (const def of defs) {
       const p = new Pnj(def);
       this.pnjs.push(p);
       this.scene.add(p.objet);
-      const portrait = portraitPnj(def.couleurs, def.hologramme);
+      const portrait = portraitRobot(def.couleurs.tenue);
       let tour = 0;
       this.interactifs.push({
         get x() {
@@ -442,7 +442,7 @@ export class Game implements Jeu {
         agir: () => {
           // Une réplique personnelle (sur l'époque), puis un indice selon l'avancement
           const perso = t.pnj[def.id][tour++ % t.pnj[def.id].length];
-          const indice = def.hologramme ? t.indicesLune[etape()] : t.indiceTerre;
+          const indice = t.indicesLune[etape()];
           return this.jouerRepliques([
             { qui: def.nom, texte: perso, portrait },
             { qui: def.nom, texte: indice, portrait },

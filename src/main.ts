@@ -16,6 +16,7 @@ const loader = new LithaLoader({
 (async () => {
   loader.ouvrir();
   const jeu = await Game.creer(document.getElementById('jeu')!, (p) => loader.progression(Math.min(p, 99)));
+  (window as unknown as { __chargementMs: number }).__chargementMs = performance.now(); // mesure GreenSkill
   loader.on('fermeture', () => jeu.demarrer());
   loader.terminer();
 })();
