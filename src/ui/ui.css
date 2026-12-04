@@ -350,3 +350,25 @@
 .chevretrack .gros-bouton:active { transform: translateY(4px); box-shadow: 0 1px 0 #5a0a0a; }
 .chevretrack .gros-bouton kbd { padding: 0.1em 0.45em; background: #ffffff; color: #8a1010; border-radius: 3px; }
 @media (max-width: 700px) { .chevretrack .corps { grid-template-columns: 1fr; } }
+
+/* Bug dans la matrice : chrono du tir au pigeon */
+.tir-pigeon {
+  position: absolute;
+  top: 0.8em;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.35em 0.9em;
+  background: #2a1018ee;
+  border: 3px solid #ffe03a;
+  color: #ffe03a;
+  font-weight: 700;
+  box-shadow: 4px 4px 0 #000;
+  white-space: nowrap;
+  animation: glitch 2.2s steps(1) infinite;
+}
+.tir-pigeon[hidden] { display: none; }
+@keyframes glitch {
+  0%, 92%, 100% { transform: translateX(-50%); }
+  93% { transform: translateX(calc(-50% + 3px)) skewX(8deg); }
+  95% { transform: translateX(calc(-50% - 2px)); }
+}

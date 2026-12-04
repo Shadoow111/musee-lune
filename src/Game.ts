@@ -12,12 +12,16 @@ import * as M from './world/models';
 import { hex } from './engine/voxel';
 import { clavier } from './engine/Input';
 import { animer, attendre, lisse, majAnimations } from './engine/anim';
-import { COURBURE, courberScene, sansCourbure } from './engine/courbure';
+import { COURBURE, chute, courberScene, sansCourbure } from './engine/courbure';
 import { Player, RAYON_JOUEUR } from './entities/Player';
 import { Anthica } from './entities/Anthica';
 import { MiniFusee, RAYON_FUSEE } from './entities/MiniFusee';
 import { Pnj, type DefPnj } from './entities/Pnj';
 import { Chevre } from './entities/Chevre';
+import { Chat } from './entities/Chat';
+import { TirAuPigeon, type DroneCible } from './systems/TirAuPigeon';
+import { beler } from './audio/sons';
+import type { Collier } from './iot/Collier';
 import textesChevres from './data/chevres.json';
 import { Teleporteur } from './systems/Teleport';
 import { ui } from './ui/Interface';
@@ -32,7 +36,8 @@ import textesPnj from './data/pnj.json';
 
 interface Particule { mesh: THREE.Mesh; v: THREE.Vector3; vie: number }
 interface EtoileFilante { mesh: THREE.Mesh; v: THREE.Vector3; vie: number }
-interface Drone { objet: THREE.Object3D; x: number; z: number; r: number; h: number; v: number; phase: number }
+/** Ce que suit CHÈVRE-TRACK : une chèvre… ou n'importe quoi qui porte le collier. */
+interface Suivable { x: number; z: number; astronaute: boolean; capteurs: Collier }
 
 const DECALAGE_CAMERA = new THREE.Vector3(0, 11.5, 8.5);
 const params = new URLSearchParams(location.search);
@@ -76,10 +81,12 @@ export class Game implements Jeu {
   private teleporteur!: Teleporteur;
   private pnjs: Pnj[] = [];
   private chevres: Chevre[] = [];
-  private suivies: (ChevreSuivie & { chevre: Chevre })[] = []; // CHÈVRE-TRACK
+  private suivies: (ChevreSuivie & { chevre: Suivable })[] = []; // CHÈVRE-TRACK
+  private chat?: Chat; // Bug dans la matrice
+  private tir!: TirAuPigeon;
   private ecranPupitre?: { ecran: HTMLCanvasElement; texture: THREE.CanvasTexture };
-  private secours = new Map<Chevre, { drone: THREE.Object3D; t: number; phase: 'arrivee' | 'soin' | 'depart'; depart: THREE.Vector3 }>();
-  private drones: Drone[] = [];
+  private secours = new Map<Suivable, { drone: THREE.Object3D; t: number; phase: 'arrivee' | 'soin' | 'depart'; depart: THREE.Vector3 }>();
+  private drones: DroneCible[] = [];
   private filantes: EtoileFilante[] = [];
   private interactifs: Interactif[] = [];
   private particules: Particule[] = [];
@@ -165,6 +172,7 @@ export class Game implements Jeu {
     installerDomes(this);
     this.creerPnj();
     this.creerChevres();
+    this.creerChat();
     this.creerBorneChevreTrack();
     this.creerDrones();
     this.restaurerPortes();
@@ -248,11 +256,8 @@ export class Game implements Jeu {
       r.objet.position.set(HUB.cx + Math.cos(a) * r.rayon, SOL, HUB.cy + Math.sin(a) * r.rayon);
       r.objet.rotation.y = -a + (r.vitesse > 0 ? 0 : Math.PI);
     }
-    for (const d of this.drones) {
-      const a = d.phase + t * d.v;
-      d.objet.position.set(d.x + Math.cos(a) * d.r, d.h + Math.sin(t * 2 + d.phase) * 0.12, d.z + Math.sin(a) * d.r);
-      d.objet.rotation.y = -a;
-    }
+    this.tir.update(dt, t);
+    this.chat?.update(dt, this.joueur, this.camera);
     this.majCiel(dt);
     this.majSecours(dt);
     this.bataille.update(dt, t);
@@ -472,6 +477,43 @@ export class Game implements Jeu {
     }
   }
 
+  /**
+   * Bug dans la matrice : un chat photoréaliste, dehors, sans casque, juste devant la paroi sud du hub.
+   * Au clic, il bêle. CHÈVRE-TRACK le suit comme « Minou, chèvre astronaute ».
+   */
+  private creerChat() {
+    // Premier point libre de régolithe juste au sud de la paroi du hub (visible à travers la vitre)
+    let lieu = { x: HUB.cx, z: HUB.cy + HUB.r + 3 };
+    for (const deg of [105, 75, 120, 60, 135, 45, 150, 30]) {
+      const a = (deg * Math.PI) / 180;
+      const p = { x: HUB.cx + Math.cos(a) * (HUB.r + 2.6), z: HUB.cy + Math.sin(a) * (HUB.r + 2.6) };
+      if ([[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([dx, dz]) => !this.bloqueDehors(p.x + dx, p.z + dz))) {
+        lieu = p;
+        break;
+      }
+    }
+    const chat = new Chat(lieu, (x, z) => this.bloqueDehors(x, z) || Math.hypot(x - lieu.x, z - lieu.z) > 3.2);
+    courberScene(chat.objet);
+    this.scene.add(chat.objet);
+    this.chat = chat;
+    this.suivies.push({ chevre: chat, nom: 'Minou', espece: 'Chèvre astronaute', get x() { return chat.x; }, get z() { return chat.z; }, capteurs: chat.capteurs });
+    // Clic sur le chat : il bêle (tant que la carabine n'est pas sortie)
+    const rayon = new THREE.Raycaster(), souris = new THREE.Vector2(), c = new THREE.Vector3();
+    this.renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || this.tir.actif) return;
+      const r = this.renderer.domElement.getBoundingClientRect();
+      souris.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      rayon.setFromCamera(souris, this.camera);
+      c.copy(chat.centre);
+      c.y -= chute(c.x, c.z);
+      if (rayon.ray.distanceToPoint(c) < 0.6) {
+        beler();
+        chat.surprendre();
+        (window as unknown as { __bele: number }).__bele = ((window as unknown as { __bele?: number }).__bele ?? 0) + 1;
+      }
+    });
+  }
+
   /** Pupitre CHÈVRE-TRACK dans le hub, près des chèvres : écran 3D en direct, et la console s'ouvre avec E. */
   private creerBorneChevreTrack() {
     chevreTrack.attacher();
@@ -588,8 +630,10 @@ export class Game implements Jeu {
     lieux.forEach((d, i) => {
       const objet = M.drone(hex(couleurs[i % couleurs.length]));
       this.scene.add(objet);
-      this.drones.push({ objet, x: d.cx, z: d.cy, r: d.id === 'hub' ? (i ? 13 : 6.5) : d.r * 0.55, h: 3.3 + (i % 2) * 0.4, v: (i % 2 ? -1 : 1) * (0.25 + i * 0.03), phase: i * 1.3 });
+      const pigeon = TirAuPigeon.ajouterPigeon(this.scene);
+      this.drones.push({ objet, pigeon, x: d.cx, z: d.cy, r: d.id === 'hub' ? (i ? 13 : 6.5) : d.r * 0.55, h: 3.3 + (i % 2) * 0.4, v: (i % 2 ? -1 : 1) * (0.25 + i * 0.03), a: i * 1.3, phase: i * 1.3, mort: 0, estPigeon: false });
     });
+    this.tir = new TirAuPigeon(this.scene, this.camera, this.renderer.domElement, this.drones, this.joueur, (x, y, z, c, n, vy) => this.etincelles(x, y, z, c, n, vy));
   }
 
   // ---------------------------------------------------------------- Caméra, coupoles, ciel

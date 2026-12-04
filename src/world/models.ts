@@ -1237,3 +1237,45 @@ export function consoleChevreTrack() {
   groupe.add(dalle);
   return { groupe, ecran, texture };
 }
+
+// ---------------------------------------------------------------- Bug dans la matrice : pigeon et carabine
+
+/** Pigeon voxel (le drone « tel qu'il était avant le patch ») : ailes renvoyées à part pour battre. */
+export function pigeon() {
+  const m = new Modele();
+  const gris = 0x8e96a3, fonce = 0x5d6470;
+  m.mat.box(-2, 0, -3, 2, 3, 3, gris); // corps
+  m.mat.box(-1, 0, -5, 1, 1, -3, fonce); // queue
+  m.mat.box(-2, 3, 1, 2, 5, 4, (_x, y) => (y === 3 ? 0x3f8f6a : 0x7a4f9a)); // cou irisé vert et violet
+  m.mat.box(-1, 5, 2, 1, 7, 5, gris); // tête
+  m.mat.set(-1, 6, 4, 0xff8a2a).set(0, 6, 4, 0xff8a2a); // yeux orange
+  m.mat.box(-1, 5, 5, 1, 6, 6, 0xe8d8b8); // bec
+  m.mat.box(-1, -1, 0, 0, 0, 1, 0xd2557a).box(0, -1, 0, 1, 0, 1, 0xd2557a); // pattes roses
+  const groupe = m.groupe(false);
+  const ailes: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
+    const a = new Modele();
+    a.mat.box(0, 0, -3, 5, 1, 2, (x) => (x > 3 ? fonce : 0xa9b0bb));
+    a.mat.box(4, 0, -3, 5, 1, -2, 0x2f343c).box(2, 0, -3, 3, 1, -2, 0x2f343c); // barres noires des ailes
+    const g = a.groupe(false);
+    const pivot = new THREE.Group();
+    pivot.position.set(s * 0.2, 0.25, 0);
+    g.scale.x = s;
+    g.position.x = s * 0.25;
+    pivot.add(g);
+    groupe.add(pivot);
+    ailes.push(pivot);
+  }
+  return { groupe, ailes };
+}
+
+/** Carabine de fête foraine : crosse en bois, canon d'acier, guidon orange. */
+export function carabine() {
+  const m = new Modele();
+  m.mat.box(-1, -2, -6, 1, 1, 0, 0x7a4a26); // crosse
+  m.mat.box(-1, -1, 0, 1, 1, 4, 0x3a3d44); // boîtier
+  m.mat.box(0, 0, 4, 1, 1, 13, 0x2a2d33); // canon
+  m.mat.box(0, -1, 4, 1, 0, 9, 0x8a5a30); // garde-main
+  m.lumiere.set(0, 1, 12, 0xff8a2a); // guidon
+  return m.groupe(false);
+}

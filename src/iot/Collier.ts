@@ -30,9 +30,10 @@ export class Collier {
   calmer = false; // un drone apaise la chèvre (rythme, température)
   private forcageFc = 0; // pic simulé (bouton « Simuler un dépassement »)
 
-  constructor(public readonly id: string, astronaute: boolean) {
-    this.fc = 76 + Math.random() * 8 + (astronaute ? 6 : 0);
-    this.o2 = 45 + Math.random() * 50;
+  /** `chat` : profil caché (défi « Bug dans la matrice ») : des constantes de chat, et un O₂ qui ne baisse jamais. */
+  constructor(public readonly id: string, astronaute: boolean, private chat = false) {
+    this.fc = chat ? 145 : 76 + Math.random() * 8 + (astronaute ? 6 : 0);
+    this.o2 = chat ? 100 : 45 + Math.random() * 50;
     this.temp = 38.8 + Math.random() * 0.5;
   }
 
@@ -40,7 +41,7 @@ export class Collier {
   get lecture(): Mesure {
     return {
       fc: Math.round(this.fc + Math.sin(this.t * 1.6) * 1.5 + gauss() * 0.8),
-      o2: Math.max(0, Math.round((this.o2 + gauss() * 0.15) * 10) / 10),
+      o2: Math.min(100, Math.max(0, Math.round((this.o2 + gauss() * 0.15) * 10) / 10)),
       temp: Math.round((this.temp + gauss() * 0.03) * 100) / 100,
     };
   }
@@ -48,7 +49,7 @@ export class Collier {
   update(dt: number, activite: Activite) {
     this.t += dt;
     // Rythme cardiaque : cible selon l'activité, montée rapide (1,5 s), descente lente (7 s)
-    let cible = [78, 98, 150][activite] + this.forcageFc;
+    let cible = (this.chat ? [142, 150, 150] : [78, 98, 150])[activite] + this.forcageFc;
     if (this.calmer) {
       cible = 72;
       this.forcageFc = 0; // le drone a apaisé la chèvre : le pic simulé est terminé
@@ -58,12 +59,13 @@ export class Collier {
     this.forcageFc = Math.max(0, this.forcageFc - dt * 6);
 
     // Oxygène : consommation proportionnelle au rythme cardiaque (environ 0,1 %/s au repos)
-    if (this.recharge) this.o2 = Math.min(100, this.o2 + 22 * dt);
+    if (this.chat) this.o2 = Math.min(100, this.o2 + 30 * dt); // sans casque, et pourtant toujours 100 %
+    else if (this.recharge) this.o2 = Math.min(100, this.o2 + 22 * dt);
     else this.o2 = Math.max(0, this.o2 - (this.fc / 80) * 0.1 * dt);
 
     // Température : dérive lente (marche aléatoire bornée) + effet de l'effort, constante de temps 25 s
     this.derive = Math.max(-0.25, Math.min(0.25, this.derive + gauss() * 0.01 * Math.sqrt(dt)));
-    const cibleTemp = (this.calmer ? 38.7 : 38.9 + (this.fc - 78) * 0.012) + this.derive;
+    const cibleTemp = this.chat ? 38.6 + this.derive * 0.3 : (this.calmer ? 38.7 : 38.9 + (this.fc - 78) * 0.012) + this.derive;
     this.temp += (cibleTemp - this.temp) * (1 - Math.exp(-dt / (this.calmer ? 6 : 25)));
 
     // Historique pour la courbe
