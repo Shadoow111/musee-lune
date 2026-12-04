@@ -17,6 +17,10 @@ Options de test dans l'URL : `?zone=2016` (démarrer dans un dôme), `?debug` (c
 
 ZQSD ou flèches : se déplacer. E : interagir. Clic gauche : se téléporter (après le dôme 2046). Molette : zoom.
 
+## Défi « Une IA vous interroge » : l'inspecteur T.U.R.I.N.G.
+Dans le hub, au sud-ouest du socle d'arrivée : le robot en imperméable derrière son bureau (touche E). Il pose 6 questions et analyse comment chaque réponse arrive (frappe ou collage), comment elle est écrite (tics d'IA, marques humaines) et ce qu'elle dit (heure réelle, mot à l'envers, cohérence de l'âge), puis rend un verdict argumenté avec une probabilité. Aucun modèle de langage : tout tourne dans le navigateur.
+Document de rendu (stratégie, limites, deux conversations de test avec leurs verdicts) : [docs/une-ia-vous-interroge.pdf](docs/une-ia-vous-interroge.pdf) · Vidéo de démonstration (1 min 26) : [docs/demo-inspecteur.mp4](docs/demo-inspecteur.mp4)
+
 ## Ta réussite de 2046
 Dans le dôme final, avant de passer le portail, le joueur construit en voxels la réussite qu'il veut accomplir, avec l'**Atelier du futur** : éditeur 3D, grille 12 × 12 × 12, 16 couleurs dont 3 lumineuses, symétrie, annulation. Il lui donne un nom et une phrase.
 L'œuvre est exposée sur un socle tournant du dôme final et dans la **vitrine du futur** du hub. L'écran de fin propose un **lien de partage** : l'œuvre y est entièrement encodée (environ 200 caractères), sans serveur. Un ami qui ouvre le lien la voit exposée dans la vitrine de son propre hub.
