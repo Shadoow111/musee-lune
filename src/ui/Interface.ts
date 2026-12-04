@@ -5,6 +5,38 @@ import type { Replique } from '../systems/DialogueManager';
 import { progression } from '../systems/Progress';
 import { PORTRAITS, type Portrait } from './portraits';
 
+/** Générique de fin : tous les métiers, une seule équipe. */
+const GENERIQUE: [string, string?][] = [
+  ['Réalisation'],
+  ['Scénario'],
+  ['Développement'],
+  ['Game design'],
+  ['Direction artistique', 'un cube à la fois'],
+  ['Modélisation voxel', 'environ deux millions de cubes, tous comptés'],
+  ['Modélisation du chat', 'désolé'],
+  ['Écriture des dialogues', 'sans ChatGPT, promis'],
+  ['Voix des robots', 'tous les rôles'],
+  ['Dresseur de chèvres'],
+  ['Vétérinaire de garde CHÈVRE-TRACK', '24 h/24, aucune pause'],
+  ['Pilote d’essai de la mini-fusée', 'backflips non contractuels'],
+  ['Cascades'],
+  ['Chorégraphie du rickroll'],
+  ['Musique et bêlements', 'synthétisés, aucun animal enregistré'],
+  ['Inspecteur T.U.R.I.N.G.', 'oui, une IA qui démasque les IA'],
+  ['Barista Litha Espresso'],
+  ['Éco-conception', '60 images par seconde, pas une de plus'],
+  ['Conseiller historique des tanks', 'très approximatif'],
+  ['Dépigeonnage'],
+  ['Création des bugs'],
+  ['Correction des bugs'],
+  ['Bugs volontaires', 'cherchez bien'],
+  ['Tests qualité', 'dans un navigateur sans écran'],
+  ['Juriste', 'licence MIT, relue une fois'],
+  ['Traiteur de la nuit', 'aucun repas servi'],
+  ['Café', 'virtuel'],
+  ['Remerciements', 'Claude Code remercie chaleureusement Claude Code'],
+];
+
 const VITESSE_TEXTE = 28; // ms par caractère
 
 class Interface {
@@ -178,14 +210,23 @@ class Interface {
     this.enDialogue = true;
     const fin = document.createElement('div');
     fin.className = 'fin';
-    fin.innerHTML = `<div>
+    const lignes = GENERIQUE.map(([metier, note]) => `<li><span>${metier}</span><strong>Claude Code</strong>${note ? `<small>${note}</small>` : ''}</li>`).join('');
+    fin.innerHTML = `<div class="intro">
       <h1>3 décembre 2026, 16 h 39</h1>
       <p>Tu rouvres les yeux. La vidéo du sujet de la Nuit de l’Info se termine. Personne n’a remarqué ton absence.</p>
       <p>Tu as vu ce que l’Humanité allait réussir. Il ne reste plus qu’à le faire.</p>
       <p><strong>Le futur n’est pas écrit. Il est en cours de chargement.</strong></p>
-      <p class="credits">Musée sur la Lune · Nuit de l’Info 2026 · Graphismes voxel faits main, cube par cube · Licence MIT</p>
-      <button type="button">Rejouer</button>
-    </div>`;
+    </div>
+    <div class="generique" hidden>
+      <div class="defile">
+        <h2>Musée sur la Lune</h2>
+        <p class="sous-titre">Nuit de l’Info 2026</p>
+        <ul>${lignes}</ul>
+        <p class="mot-fin">Aucune chèvre n’a été maltraitée pendant le développement.<br>Pour le chat, l’enquête est en cours.</p>
+        <p class="mot-fin">Licence MIT · Toute ressemblance avec une IA existante serait purement volontaire.</p>
+      </div>
+    </div>
+    <button type="button">Rejouer</button>`;
     fin.querySelector('button')!.addEventListener('click', () => {
       try {
         localStorage.removeItem('musee-lune-sauvegarde-v1');
@@ -197,6 +238,11 @@ class Interface {
     });
     this.racine.append(fin);
     (fin.querySelector('button') as HTMLButtonElement).focus();
+    // Après le texte de fin, place au générique
+    setTimeout(() => {
+      fin.querySelector<HTMLElement>('.intro')!.hidden = true;
+      fin.querySelector<HTMLElement>('.generique')!.hidden = false;
+    }, 9000);
   }
 
   montrerInvite(texte: string | null, touche = 'E') {
