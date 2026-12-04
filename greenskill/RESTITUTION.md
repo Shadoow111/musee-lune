@@ -76,7 +76,7 @@ L'analyse est faite une fois ; le gain est récolté à chaque partie, et le ski
 ## Autres projets passés au scanner
 | Projet | Lignes | Signalements graves | Après lecture |
 |---|---|---|---|
-| [Site « Musée des Réussites »](https://github.com/Shadoow111/musee-lune) (`nuit-info-2026/js`) | 973 | 4 | Faux positifs : `majEntete` n'est appelée qu'au changement d'état, pas à chaque image ; le `requestAnimationFrame` est ponctuel. Rien à corriger. |
+| Site « Musée des Réussites » (dossier local `nuit-info-2026/js`, défi CGI) | 973 | 4 | Faux positifs : `majEntete` n'est appelée qu'au changement d'état, pas à chaque image ; le `requestAnimationFrame` est ponctuel. Rien à corriger. |
 | Paquet npm `litha-loader` | 312 | 1 | Boucle d'animation active seulement pendant un chargement, arrêtée à la fermeture, et figée si `prefers-reduced-motion`. Acceptable. |
 
 Ces cas montrent l'intérêt de la règle du skill : **le scanner propose, la lecture du code dispose**.
