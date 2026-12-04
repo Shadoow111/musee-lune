@@ -83,6 +83,7 @@ export class Game implements Jeu {
   private chevres: Chevre[] = [];
   private suivies: (ChevreSuivie & { chevre: Suivable })[] = []; // CHÈVRE-TRACK
   private chat?: Chat; // Bug dans la matrice
+  private fuseeAppelee = false; // la fusée a été appelée avec F : on peut monter dessus
   private tir!: TirAuPigeon;
   private ecranPupitre?: { ecran: HTMLCanvasElement; texture: THREE.CanvasTexture };
   private secours = new Map<Suivable, { drone: THREE.Object3D; t: number; phase: 'arrivee' | 'soin' | 'depart'; depart: THREE.Vector3 }>();
@@ -323,15 +324,35 @@ export class Game implements Jeu {
   /** Interactions à pied : E sur les objets, F pour monter sur la mini-fusée. */
   private interagir() {
     const f = this.fusee;
-    const presDeLaFusee = f && progression.a('fusee') && Math.hypot(this.joueur.x - f.x, this.joueur.z - f.z) < 1.7;
+    const presDeLaFusee = f && (progression.a('fusee') || this.fuseeAppelee) && Math.hypot(this.joueur.x - f.x, this.joueur.z - f.z) < 1.7;
     if (presDeLaFusee) {
       ui.montrerInvite('Monter sur la mini-fusée', 'F');
       if (!this.attendreRelache && clavier.pressee('KeyF')) this.monter();
       return;
     }
+    if (f && !this.attendreRelache && clavier.pressee('KeyF')) this.appelerFusee(f);
     const proche = this.interactifProche();
     ui.montrerInvite(proche?.texte ?? null);
     if (proche && !this.attendreRelache && clavier.pressee('KeyE')) proche.agir();
+  }
+
+  /** F loin de la fusée : elle apparaît à côté du joueur, sur la première place libre autour de lui. */
+  private appelerFusee(f: MiniFusee) {
+    const j = this.joueur;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const x = j.x + Math.cos(a) * 1.3, z = j.z + Math.sin(a) * 1.3;
+      if (this.bloque(x, z, RAYON_FUSEE, true, true)) continue;
+      f.x = x;
+      f.z = z;
+      f.vx = f.vz = 0;
+      f.angle = Math.atan2(j.x - x, j.z - z) + Math.PI / 2;
+      f.objet.position.set(x, SOL, z);
+      this.fuseeAppelee = true;
+      this.etincelles(x, SOL + 0.3, z, [hex(PAL.cyan), 0xffffff, hex(PAL.jaune)], 18, 0.8);
+      return;
+    }
+    ui.afficherMessage('Pas la place de faire venir la fusée ici.');
   }
 
   garerMiniFusee(x: number, z: number, angle: number) {
@@ -542,7 +563,6 @@ export class Game implements Jeu {
         sec = { drone, t: 0, phase: 'arrivee', depart: new THREE.Vector3(HUB.cx, 7, HUB.cy) };
         this.secours.set(c, sec);
         chevreTrack.journal(`${s.nom} : ${cap.alerte} → drone de secours envoyé`);
-        ui.afficherMessage(`CHÈVRE-TRACK : ${s.nom} en détresse (${cap.alerte}). Drone envoyé !`);
       }
       if (!sec) continue;
       sec.t += dt;

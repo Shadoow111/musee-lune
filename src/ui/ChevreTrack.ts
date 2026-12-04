@@ -179,7 +179,7 @@ class ConsoleChevreTrack {
   update(dt: number, chevres: ChevreSuivie[], ecran3D?: { ecran: HTMLCanvasElement; texture: { needsUpdate: boolean } }) {
     this.chevres = chevres;
     if (ecran3D && (this.prochainEcran -= dt) <= 0) {
-      this.prochainEcran = 0.5;
+      this.prochainEcran = 0.25; // assez souvent pour que l'alerte clignote
       this.dessinerEcran3D(ecran3D.ecran);
       ecran3D.texture.needsUpdate = true;
     }
@@ -306,41 +306,54 @@ class ConsoleChevreTrack {
     });
   }
 
-  /** Écran du pupitre, visible dans le monde 3D : état général et courbe de la chèvre sélectionnée. */
+  /**
+   * Écran du pupitre, visible dans le monde 3D. C'est lui qui donne l'alerte : il passe au rouge
+   * (et clignote), avec le nom de la chèvre, la raison et l'état du drone de secours.
+   */
   private dessinerEcran3D(cv: HTMLCanvasElement) {
     const x = cv.getContext('2d')!;
     const L = cv.width, H = cv.height;
-    x.fillStyle = '#07110c';
-    x.fillRect(0, 0, L, H);
     const ch = this.chevres;
+    const alertes = ch.filter((c) => c.capteurs.alerte);
+    const clignote = Math.floor(performance.now() / 500) % 2 === 0;
+    x.fillStyle = alertes.length ? (clignote ? '#b01020' : '#6a0812') : '#07110c';
+    x.fillRect(0, 0, L, H);
     if (!ch.length) return;
-    const alertes = ch.filter((c) => c.capteurs.alerte).length;
     x.font = 'bold 15px monospace';
-    x.fillStyle = alertes ? '#ff3030' : '#45f07a';
-    x.fillText(alertes ? `⚠ ${alertes} ALERTE${alertes > 1 ? 'S' : ''}` : 'CHÈVRE-TRACK · OK', 8, 18);
+    if (alertes.length) {
+      x.fillStyle = '#ffffff';
+      x.fillText(`⚠ ALERTE CHÈVRE-TRACK (${alertes.length})`, 8, 18);
+      x.font = '12px monospace';
+      alertes.slice(0, 3).forEach((c, i) => {
+        const y = 40 + i * 30;
+        x.fillStyle = '#ffffff';
+        x.fillText(`${c.nom} : ${c.capteurs.alerte}`, 8, y);
+        x.fillStyle = '#ffd0d6';
+        x.fillText(c.capteurs.recharge || c.capteurs.calmer ? '  → drone de secours sur place' : '  → drone de secours en route', 8, y + 14);
+      });
+      return;
+    }
+    x.fillStyle = '#45f07a';
+    x.fillText('CHÈVRE-TRACK · OK', 8, 18);
     x.fillStyle = '#b9c3e6';
     x.font = '11px monospace';
     x.fillText(`${ch.length} colliers en ligne`, 8, 34);
     const c = ch[this.selection];
     const h = c.capteurs.historique;
     x.fillText(`${c.nom} : ${Math.round(c.capteurs.lecture.fc)} bpm · O2 ${Math.round(c.capteurs.lecture.o2)} %`, 8, 50);
-    x.strokeStyle = '#ff5a6e';
-    x.lineWidth = 2;
-    x.beginPath();
-    h.forEach((m, i) => {
-      const xx = 8 + (i / 119) * (L - 16), yy = H - 8 - ((m.fc - 40) / 160) * (H - 66);
-      if (i) x.lineTo(xx, yy);
-      else x.moveTo(xx, yy);
-    });
-    x.stroke();
-    x.strokeStyle = '#2fe6ff';
-    x.beginPath();
-    h.forEach((m, i) => {
-      const xx = 8 + (i / 119) * (L - 16), yy = H - 8 - (m.o2 / 100) * (H - 66);
-      if (i) x.lineTo(xx, yy);
-      else x.moveTo(xx, yy);
-    });
-    x.stroke();
+    const trace = (couleur: string, v: (m: Mesure) => number) => {
+      x.strokeStyle = couleur;
+      x.lineWidth = 2;
+      x.beginPath();
+      h.forEach((m, i) => {
+        const xx = 8 + (i / 119) * (L - 16), yy = H - 8 - v(m) * (H - 66);
+        if (i) x.lineTo(xx, yy);
+        else x.moveTo(xx, yy);
+      });
+      x.stroke();
+    };
+    trace('#ff5a6e', (m) => (m.fc - 40) / 160);
+    trace('#2fe6ff', (m) => m.o2 / 100);
   }
 }
 
