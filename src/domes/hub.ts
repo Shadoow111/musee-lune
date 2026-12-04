@@ -8,11 +8,51 @@ import { SOL } from '../world/WorldRenderer';
 import { progression } from '../systems/Progress';
 import { LithaLoader } from '../../packages/litha-loader/index.js';
 import { Interrogatoire } from '../ui/Interrogatoire';
+import { chargerOeuvre, oeuvreDuLien, type Oeuvre } from '../systems/Oeuvre';
+import { ui } from '../ui/Interface';
+import { PORTRAITS } from '../ui/portraits';
+import { Presentoir } from './presentoir';
 import type { Jeu } from './Jeu';
 
 const DUREE_BOOST = 25; // secondes
 
 export function installer(jeu: Jeu) {
+  // ---- Vitrine du futur : la réussite reçue par lien, ou celle du joueur
+  const vitrine = new Presentoir(jeu, HUB.cx - 8.5, HUB.cy + 9.2, ['Vitrine du futur', 'Réservée à ta réussite de 2046']);
+  const recue = oeuvreDuLien();
+  let origine: 'lien' | 'joueur' | null = null;
+  const montrer = (o: Oeuvre | null, de: 'lien' | 'joueur') => {
+    if (!o) return;
+    origine = de;
+    vitrine.afficher(o, de === 'lien' ? 'Réussite envoyée par un visiteur' : 'Ta réussite de 2046');
+  };
+  montrer(recue, 'lien');
+  if (!recue) montrer(chargerOeuvre(), 'joueur');
+  addEventListener('oeuvre-exposee', (e) => origine !== 'lien' && montrer((e as CustomEvent<Oeuvre>).detail, 'joueur'));
+  let annonce = !!recue;
+  jeu.chaqueImage(() => {
+    if (annonce && jeu.libre) {
+      annonce = false;
+      ui.afficherMessage('Une réussite de 2046 t’a été envoyée : elle est exposée dans la vitrine du hub !');
+    }
+  });
+  jeu.ajouterInteractif({
+    x: vitrine.x, z: vitrine.z - 1.1, rayon: 1.6,
+    get texte() {
+      return vitrine.oeuvre ? 'Lire le cartel' : 'Regarder la vitrine du futur';
+    },
+    actif: () => true,
+    agir: () => {
+      const o = vitrine.oeuvre;
+      if (!o) return jeu.jouerRepliques([{ qui: 'Système', texte: 'Vitrine du futur : vide. Elle attend une réussite qui n’existe pas encore. Indice : le dôme isolé, à l’ouest.' }]);
+      return jeu.jouerRepliques([
+        { qui: 'Cartel', portrait: PORTRAITS.systeme, texte: `« ${o.nom} »` },
+        ...(o.desc ? [{ qui: 'Cartel', portrait: PORTRAITS.systeme, texte: o.desc }] : []),
+        { qui: 'Cartel', portrait: PORTRAITS.systeme, texte: origine === 'lien' ? 'Réussite imaginée par un visiteur, et envoyée jusqu’ici. La tienne se construit dans le dôme isolé, à l’ouest.' : 'Ta réussite de 2046. Ton lien de partage est sur l’écran de fin.' },
+      ]);
+    },
+  });
+
   // ---- Machine Litha Espresso, au sud-est du socle d'arrivée
   const cafe = { x: HUB.cx + 3.75, z: HUB.cy + 6.5 };
   const machine = M.machineLitha();

@@ -62,7 +62,7 @@ export class TirAuPigeon {
     this.trait.visible = false;
     this.trait.frustumCulled = false;
     scene.add(this.trait);
-    addEventListener('keydown', (e) => this.konami(e.code));
+    addEventListener('keydown', (e) => !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) && this.konami(e.code));
     canvas.addEventListener('pointerdown', (e) => this.actif && e.button === 0 && this.tirer(e));
   }
 

@@ -9,6 +9,9 @@ import { SOL } from '../world/WorldRenderer';
 import { PAL } from '../world/palette';
 import { progression } from '../systems/Progress';
 import { ui } from '../ui/Interface';
+import { ouvrirAtelier } from '../ui/Atelier';
+import { chargerOeuvre, sauver } from '../systems/Oeuvre';
+import { Presentoir } from './presentoir';
 import type { Jeu } from './Jeu';
 
 export function installer(jeu: Jeu) {
@@ -35,6 +38,33 @@ export function installer(jeu: Jeu) {
       progression.poser('final-vu');
       jeu.jouer('final-arrivee');
     }
+  });
+
+  // ---- Atelier du futur : le socle vide où le joueur construit sa réussite de 2046
+  const atelier = new Presentoir(jeu, d.cx, d.cy + 3.4, ['Socle libre', 'Réservé à la prochaine réussite']);
+  const deja = chargerOeuvre();
+  if (deja) atelier.afficher(deja, 'Ta réussite de 2046');
+  jeu.ajouterInteractif({
+    x: atelier.x, z: atelier.z - 1.1, rayon: 1.6,
+    get texte() {
+      return atelier.oeuvre ? 'Retoucher ta réussite de 2046' : 'Créer ta réussite de 2046';
+    },
+    actif: () => true,
+    agir: async () => {
+      const o = await ouvrirAtelier(atelier.oeuvre);
+      if (!o) return;
+      const premiere = !progression.a('oeuvre');
+      sauver(o);
+      progression.poser('oeuvre');
+      atelier.afficher(o, 'Ta réussite de 2046');
+      dispatchEvent(new CustomEvent('oeuvre-exposee', { detail: o }));
+      for (let i = 0; i < 6; i++) jeu.etincelles(atelier.x, SOL + 0.6 + i * 0.25, atelier.z, [hex(PAL.jaune), 0xffffff, hex(PAL.cyan)], 4, 0.6);
+      await jeu.jouerRepliques(premiere ? [
+        { qui: 'Anthica', humeur: 'surprise', texte: `« ${o.nom} ». Je l’ajoute au catalogue.` },
+        { qui: 'Anthica', humeur: 'joie', texte: 'Elle sera aussi dans la vitrine du hub. Les visiteurs de 2046 la verront en premier.' },
+        { qui: 'Anthica', humeur: 'neutre', texte: 'Il ne te reste plus qu’à rentrer la construire pour de vrai. Le portail t’attend.', action: 'objectif:Traverser le portail pour rentrer en 2026.' },
+      ] : [{ qui: 'Anthica', humeur: 'joie', texte: 'Retouche enregistrée. Les artistes ne finissent jamais vraiment, hein.' }]);
+    },
   });
 
   jeu.ajouterInteractif({

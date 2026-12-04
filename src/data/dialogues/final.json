@@ -3,7 +3,9 @@
     { "qui": "Anthica", "humeur": "surprise", "texte": "Oh. C’est donc ça, le dôme fermé. Un portail." },
     { "qui": "Anthica", "texte": "Il est réglé sur le 3 décembre 2026, 16 h 39. L’heure exacte où tu es parti." },
     { "qui": "Anthica", "humeur": "neutre", "texte": "Tu as vu ce que l’Humanité va réussir. Maintenant, il faut quelqu’un pour le faire. Là-bas." },
-    { "qui": "Système", "texte": "Approchez du portail pour rentrer.", "action": "objectif:Traverser le portail pour rentrer en 2026." }
+    { "qui": "Anthica", "texte": "Et regarde ce socle, derrière toi. Vide. Le musée garde toujours une place pour la prochaine réussite." },
+    { "qui": "Anthica", "humeur": "joie", "texte": "La tienne, par exemple. Construis-la ici, et elle t’attendra en 2046." },
+    { "qui": "Système", "texte": "Atelier du futur disponible sur le socle.", "action": "objectif:Créer ta réussite de 2046 sur le socle, puis traverser le portail." }
   ],
   "final-depart": [
     { "qui": "Anthica", "texte": "Moi, je reste. Quelqu’un doit garder le musée. Et puis, je n’ai pas de passeport." },
