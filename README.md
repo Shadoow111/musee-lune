@@ -24,6 +24,8 @@ L'œuvre est exposée sur un socle tournant du dôme final et dans la **vitrine 
 ## Défi « Bug dans la matrice » : document explicatif
 
 > ⚠️ **Divulgâchage.** Cette section décrit toutes les incohérences cachées du jeu. À lire après l'évaluation.
+>
+> Version PDF : [docs/bug-dans-la-matrice.pdf](docs/bug-dans-la-matrice.pdf)
 
 **Le projet.** *Musée sur la Lune* est un jeu d'exploration en 3D voxel (Three.js, TypeScript) jouable dans le navigateur. Le joueur visite un musée des réussites de l'humanité (2006 à 2046) installé sur une base lunaire, dôme après dôme, guidé par des robots. Tous les habitants de la base sont des robots, et les seuls êtres vivants sont des chèvres, suivies par les colliers connectés CHÈVRE-TRACK.
 
