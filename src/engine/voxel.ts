@@ -59,13 +59,18 @@ export class Ecrivain {
 }
 
 /** Grille de voxels (coordonnées entières) ; seules les faces non cachées sont générées. */
+// Clé numérique d'un voxel : évite de créer une chaîne « x,y,z » à chaque accès (GreenSkill).
+// Coordonnées acceptées : de -512 à 511 sur chaque axe.
+const cle = (x: number, y: number, z: number) => (x + 512) + (y + 512) * 1024 + (z + 512) * 1048576;
+const decoder = (k: number): [number, number, number] => [(k % 1024) - 512, (Math.floor(k / 1024) % 1024) - 512, Math.floor(k / 1048576) - 512];
+
 export class Voxels {
-  private cases = new Map<string, number>();
+  private cases = new Map<number, number>();
   min: V3 = [Infinity, Infinity, Infinity];
   max: V3 = [-Infinity, -Infinity, -Infinity];
 
   set(x: number, y: number, z: number, c: number) {
-    this.cases.set(`${x},${y},${z}`, c);
+    this.cases.set(cle(x, y, z), c);
     this.min = [Math.min(this.min[0], x), Math.min(this.min[1], y), Math.min(this.min[2], z)];
     this.max = [Math.max(this.max[0], x), Math.max(this.max[1], y), Math.max(this.max[2], z)];
     return this;
@@ -98,10 +103,10 @@ export class Voxels {
   /** Géométrie à l'échelle `taille`, décalée de `origine` (en voxels). */
   geometrie(taille: number, origine: V3 = [0, 0, 0]) {
     const e = new Ecrivain();
-    for (const [cle, c] of this.cases) {
-      const [x, y, z] = cle.split(',').map(Number);
+    for (const [k, c] of this.cases) {
+      const [x, y, z] = decoder(k);
       FACES.forEach((f) => {
-        if (this.cases.has(`${x + f.n[0]},${y + f.n[1]},${z + f.n[2]}`)) return; // face cachée
+        if (this.cases.has(cle(x + f.n[0], y + f.n[1], z + f.n[2]))) return; // face cachée
         e.quad(f.c.map(([a, b, d]) => [(x + a - origine[0]) * taille, (y + b - origine[1]) * taille, (z + d - origine[2]) * taille] as V3), f.n, c);
       });
     }
