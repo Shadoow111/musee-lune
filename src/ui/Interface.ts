@@ -4,6 +4,7 @@ import './ui.css';
 import type { Replique } from '../systems/DialogueManager';
 import { progression } from '../systems/Progress';
 import { PORTRAITS, type Portrait } from './portraits';
+import { chargerOeuvre, lienPartage } from '../systems/Oeuvre';
 
 /** Générique de fin : tous les métiers, une seule équipe. */
 const GENERIQUE: [string, string?][] = [
@@ -226,8 +227,29 @@ class Interface {
         <p class="mot-fin">Licence MIT · Toute ressemblance avec une IA existante serait purement volontaire.</p>
       </div>
     </div>
-    <button type="button">Rejouer</button>`;
-    fin.querySelector('button')!.addEventListener('click', () => {
+    <div class="boutons-fin"><button type="button" class="rejouer">Rejouer</button></div>`;
+    // Ta réussite de 2046 : rappel et lien de partage
+    const oeuvre = chargerOeuvre();
+    if (oeuvre) {
+      const p = document.createElement('p');
+      p.className = 'ta-reussite';
+      p.textContent = `Ta réussite de 2046 : « ${oeuvre.nom} ». Elle t’attend au musée.`;
+      fin.querySelector('.intro')!.append(p);
+      const partager = document.createElement('button');
+      partager.type = 'button';
+      partager.textContent = 'Partager ma réussite';
+      partager.addEventListener('click', async () => {
+        const lien = lienPartage(oeuvre);
+        try {
+          await navigator.clipboard.writeText(lien);
+          partager.textContent = 'Lien copié !';
+        } catch {
+          prompt('Copie ce lien pour partager ta réussite :', lien);
+        }
+      });
+      fin.querySelector('.boutons-fin')!.prepend(partager);
+    }
+    fin.querySelector('.rejouer')!.addEventListener('click', () => {
       try {
         localStorage.removeItem('musee-lune-sauvegarde-v1');
         localStorage.removeItem('musee-lune-pad');
@@ -237,7 +259,7 @@ class Interface {
       location.reload();
     });
     this.racine.append(fin);
-    (fin.querySelector('button') as HTMLButtonElement).focus();
+    (fin.querySelector('.rejouer') as HTMLButtonElement).focus();
     // Après le texte de fin, place au générique
     setTimeout(() => {
       fin.querySelector<HTMLElement>('.intro')!.hidden = true;
