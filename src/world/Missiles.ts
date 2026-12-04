@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { missile } from './models';
 import { sansCourbure } from '../engine/courbure';
 
-export const ACTIF = true;
+export const ACTIF = false;
 
 interface Vol { objet: THREE.Group; p: THREE.Vector3; v: THREE.Vector3; t: number; fumee: number }
 interface Bouffee { mesh: THREE.Mesh; vie: number; max: number }
