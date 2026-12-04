@@ -1,4 +1,4 @@
-// Défi « Bug dans la matrice » : le Konami code (↑ ↑ ↓ ↓ ← → ← → B A) donne une carabine pour 30 secondes.
+// Défi « Bug dans la matrice » : le Konami code (↑ ↑ ↓ ↓ ← → ← →) donne une carabine pour 30 secondes.
 // Les drones abattus réapparaissent… en pigeons, plus rapides. Tir au pigeon. À la fin du temps,
 // l'arme disparaît et les pigeons redeviennent des drones, comme si de rien n'était.
 
@@ -9,9 +9,8 @@ import { tir, touche } from '../audio/sons';
 import { ui } from '../ui/Interface';
 import type { Player } from '../entities/Player';
 
-// TEMPORAIRE (tests) : code raccourci. Code complet : ↑ ↑ ↓ ↓ ← → ← → B A
-// const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'KeyB', 'KeyA'];
-const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown'];
+// Code Konami sans le « B A » final : ↑ ↑ ↓ ↓ ← → ← →
+const KONAMI = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'];
 const DUREE = 30; // secondes d'arme
 const REAPPARITION = 3; // secondes avant qu'un drone abattu revienne
 const VITESSE_PIGEON = 2.6; // un pigeon tourne 2,6 fois plus vite qu'un drone
